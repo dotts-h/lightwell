@@ -300,9 +300,10 @@ function COMMANDS.set(rest)
   if key == nil then
     return Core.Notice(Text.SET_USAGE)
   end
+  value = tonumber(value)
   for _, number in ipairs(ns.Options.NUMBERS) do
     if number.key == key then
-      value = math.max(number.min, math.min(number.max, tonumber(value)))
+      value = math.max(number.min, math.min(number.max, value))
     end
   end
   settings[key] = value

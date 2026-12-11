@@ -142,7 +142,7 @@ ns.Features.Register({
       local oom = mana and net > 0 and mana / net or nil
       local outlast = oom == nil or oom >= goal
       local tail = oom and string.format(Text.MANA_OOM, Text.Time(oom)) or (net <= 0 and Text.MANA_GAINING or "")
-      text = string.format(Text.MANA_LINE, percent, -net, tail, label)
+      text = string.format(Text.MANA_LINE, percent, math.floor(-net + 0.5) + 0, tail, label)
       rows[1] = { text = text, tone = outlast and "ok" or "warn", spell = "holyLight", timed = true }
     end
     local timers = Mana.Timers(ctx.now)

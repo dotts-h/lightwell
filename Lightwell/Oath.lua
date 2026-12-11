@@ -14,7 +14,7 @@ ns.Features.Register({
   view = function(ctx, state)
     local status, unit, aura = Group.FindAura(Spells.Name("oath"), "HELPFUL|PLAYER")
     local tankUnit, tankName = Group.Tank(ctx.settings, state.lastHolder)
-    if status == "secret" then
+    if status == "secret" or (status == "none" and tankUnit ~= nil and Read.Visible(tankUnit) ~= true) then
       return { { text = Text.OATH_UNKNOWN, tone = "info", spell = "oath" } }
     end
     if status == "none" then
