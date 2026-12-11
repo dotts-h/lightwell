@@ -65,6 +65,30 @@ local function expectedRefund(ctx)
 end
 
 -- "Pot 1:12 · Rune ready" for the potions and runes in your bags, or nil.
+-- The forecast in combat: mana and max (nil when secret), the net loss per second (nil until known), its
+-- label, seconds to empty (nil when not falling or unknown), and whether that outlasts the fight.
+local function forecast(ctx, state)
+  local mana, max, path = Read.Mana()
+  local net, label
+  if path ~= nil then
+    net, label = Mana.Slope(state.samples, ctx.now, max), Text.MEASURED
+  else
+    local _, casting = Read.ManaRegen()
+    if casting ~= nil and #state.casts > 0 then
+      net, label = Mana.Model(state.casts, ctx.now, state.fightStart, casting, expectedRefund(ctx)), Text.MODELLED
+    end
+  end
+  state.path = path or (net and "model") or "none"
+  local elapsed = ctx.now - (state.fightStart or ctx.now)
+  local goal = math.max(0, ctx.settings.fightMinutes * 60 - elapsed)
+  local oom = net ~= nil and mana ~= nil and net > 0 and mana / net or nil
+  local outlast
+  if net ~= nil then
+    outlast = oom == nil or oom >= goal
+  end
+  return { mana = mana, max = max, net = net, label = label, oom = oom, outlast = outlast }
+end
+
 function Mana.Timers(now)
   local parts = {}
   local items = ns.Spells.ITEMS
@@ -115,35 +139,35 @@ ns.Features.Register({
     trim(state.samples, ctx.now)
     trim(state.casts, ctx.now)
   end,
+  icons = function(ctx, state)
+    if ctx.combat ~= true then
+      return {}
+    end
+    local f = forecast(ctx, state)
+    local patch = { show = true, tone = f.outlast == false and "warn" or "info", glow = f.outlast == false or nil }
+    if f.oom ~= nil then
+      patch.text = Text.Time(f.oom)
+    elseif f.mana ~= nil then
+      patch.text = string.format(Text.MANA_SHORT, 100 * f.mana / f.max)
+    end
+    return { mana = patch }
+  end,
   view = function(ctx, state)
     if ctx.combat ~= true then
       return {}
     end
-    local mana, max, path = Read.Mana()
-    local net, label
-    if path ~= nil then
-      net, label = Mana.Slope(state.samples, ctx.now, max), Text.MEASURED
-    else
-      local _, casting = Read.ManaRegen()
-      if casting ~= nil and #state.casts > 0 then
-        net, label = Mana.Model(state.casts, ctx.now, state.fightStart, casting, expectedRefund(ctx)), Text.MODELLED
-      end
-    end
-    state.path = path or (net and "model") or "none"
+    local f = forecast(ctx, state)
+    local mana, max, net = f.mana, f.max, f.net
     local rows = {}
-    local elapsed = ctx.now - (state.fightStart or ctx.now)
-    local goal = math.max(0, ctx.settings.fightMinutes * 60 - elapsed)
     local text
     if net == nil then
       text = mana and string.format(Text.MANA_SAMPLING, 100 * mana / max) or Text.MANA_UNKNOWN
       rows[1] = { text = text, tone = "info", spell = "holyLight", timed = true }
     else
       local percent = mana and string.format(Text.MANA_PERCENT, 100 * mana / max) or Text.MANA_SECRET
-      local oom = mana and net > 0 and mana / net or nil
-      local outlast = oom == nil or oom >= goal
-      local tail = oom and string.format(Text.MANA_OOM, Text.Time(oom)) or (net <= 0 and Text.MANA_GAINING or "")
-      text = string.format(Text.MANA_LINE, percent, math.floor(-net + 0.5) + 0, tail, label)
-      rows[1] = { text = text, tone = outlast and "ok" or "warn", spell = "holyLight", timed = true }
+      local tail = f.oom and string.format(Text.MANA_OOM, Text.Time(f.oom)) or (net <= 0 and Text.MANA_GAINING or "")
+      text = string.format(Text.MANA_LINE, percent, math.floor(-net + 0.5) + 0, tail, f.label)
+      rows[1] = { text = text, tone = f.outlast and "ok" or "warn", spell = "holyLight", timed = true }
     end
     local timers = Mana.Timers(ctx.now)
     if timers ~= nil then

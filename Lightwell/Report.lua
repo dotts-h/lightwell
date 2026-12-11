@@ -3,6 +3,8 @@ local Text = ns.Text
 local Read = ns.Read
 local Spells = ns.Spells
 local Features = ns.Features
+local Layout = ns.Layout
+local Icons = ns.Icons
 
 -- The /lw report text: the self-check. What the client is, which spells and talents were detected and
 -- how, which features run and why the others do not, what HealKit covers, how each kind of read
@@ -25,6 +27,54 @@ local function pathLine(kind, counts)
   return string.format(Text.PATH_LINE, kind, table.concat(parts, ", "))
 end
 
+local function layoutLines(add, snapshot)
+  local info = ns.Core.Layout()
+  add(Text.H_LAYOUT)
+  local rule = Text.LAYOUT_RULES[info.rule]
+  if info.rule == 3 then
+    rule = string.format(rule, tostring(info.why))
+  end
+  add(string.format(Text.LAYOUT_LINE, Text.LAYOUT_NAMES[info.name], info.rule, rule))
+  if info.points ~= nil then
+    add(string.format(Text.LAYOUT_POINTS, info.points[1], info.points[2], info.points[3]))
+  else
+    add(string.format(Text.LAYOUT_NO_POINTS, tostring(info.why)))
+  end
+  add(string.format(Text.H_ICONS, Text.LAYOUT_NAMES[info.name]))
+  local inLayout = {}
+  for _, key in ipairs(Layout.Keys(info.name)) do
+    inLayout[key] = true
+    local widget = Icons.Widget(key)
+    local name = Layout.ICONS[key].tracker and Text.TRACKER_NAMES[key] or Spells.Name(key)
+    if Icons.shown ~= nil and Icons.shown[key] then
+      local spell = snapshot[key]
+      local detail = ""
+      if spell ~= nil then
+        detail = (spell.rank and string.format(Text.RANK, spell.rank, spell.maxRank or "?") or "")
+          .. string.format(Text.ICON_SWEEP, tostring(widget.sweep))
+          .. string.format(Text.ICON_RANGE_STATE, tostring(widget.range or Text.NONE))
+          .. string.format(Text.ICON_USABLE_STATE, tostring(widget.usable or "?"))
+      end
+      add(string.format(Text.ICON_SHOWN, name, spell and tostring(spell.id) or Text.NONE, detail))
+    else
+      local why = widget ~= nil and widget.unsafe and "mouse" or Layout.Hidden(key, snapshot, Icons.Patch(key))
+      add(string.format(Text.ICON_HIDDEN, name, Text.HIDDEN_WHY[why or "idle"]))
+    end
+  end
+  local elsewhere = {}
+  for _, entry in ipairs(Spells.LIST) do
+    if not inLayout[entry.key] and Layout.ICONS[entry.key] ~= nil and Spells.Known(snapshot, entry.key) then
+      elsewhere[#elsewhere + 1] = Spells.Name(entry.key)
+    end
+  end
+  if #elsewhere > 0 then
+    add(string.format(Text.ICONS_ELSEWHERE, table.concat(elsewhere, ", ")))
+  end
+  for _, line in ipairs(Icons.Lines()) do
+    add(line)
+  end
+end
+
 function Report.Lines()
   local Core = ns.Core
   local ctx = Core.Context()
@@ -36,6 +86,7 @@ function Report.Lines()
   add(string.format(Text.REPORT_HEAD, Core.name, tostring(Read.Plain(build[2], "string") or "?"),
     tostring(Read.Plain(build[5], "number") or "?"), tostring(Read.Class() or "?")))
   add(string.format(Text.COMBAT_LINE, ctx.combat == true and Text.YES or ctx.combat == false and Text.NO or Text.SECRET))
+  layoutLines(add, ctx.snapshot)
 
   add(Text.H_FEATURES)
   for _, state in ipairs(Features.Gate(ctx.snapshot, ctx.settings)) do

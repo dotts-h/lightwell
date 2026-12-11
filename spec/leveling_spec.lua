@@ -1,4 +1,4 @@
-local Harness = require("spec.harness")
+local Harness = require("spec.harness").WithText()
 
 local function activeKeys()
   local ns = Harness.ns
@@ -36,7 +36,7 @@ describe("a level-13 Protection Paladin", function()
   end)
 
   it("runs only the features his spells allow", function()
-    assert.are.same({ "blessings", "cleanse", "consumables", "cooldowns", "forbearance", "judgement", "mana" }, activeKeys())
+    assert.are.same({ "blessings", "buffs", "cleanse", "consumables", "cooldowns", "forbearance", "judgement", "mana" }, activeKeys())
     local why = reasons()
     assert.are.equal("needs Oath of Light (not learned)", why.oath)
     assert.are.equal("needs Light's Vigil (not learned)", why.vigil)

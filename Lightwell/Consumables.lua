@@ -44,8 +44,47 @@ local function buffed(reminder)
   return false
 end
 
+-- What you carry but have not used, in an instance out of combat: { label, item key } each.
+local function missingItems()
+  local missing = {}
+  for _, reminder in ipairs(REMINDERS) do
+    if carried(reminder.items) and buffed(reminder) == false then
+      missing[#missing + 1] = { label = reminder.label, items = reminder.items }
+    end
+  end
+  if carried(OILS) and Read.MainHandEnchant() == false then
+    missing[#missing + 1] = { label = Text.MANA_OIL, items = OILS }
+  end
+  return missing
+end
+
+local function inInstance(ctx)
+  local instance = Read.Instance()
+  return ctx.combat == false and (instance == "party" or instance == "raid")
+end
+
+-- The consumables tracker: shown with the first missing item's art, its count and the warn border.
+local function icons(ctx)
+  if not inInstance(ctx) then
+    return {}
+  end
+  local missing = missingItems()
+  if #missing == 0 then
+    return {}
+  end
+  local art
+  for _, key in ipairs(missing[1].items) do
+    if Read.ItemCount(Spells.ITEMS[key].id) > 0 then
+      art = Read.ItemIcon(Spells.ITEMS[key].id)
+      break
+    end
+  end
+  return { consumables = { show = true, missing = true, texture = art, text = tostring(#missing), tone = "warn" } }
+end
+
 ns.Features.Register({
   key = "consumables",
+  icons = icons,
   label = Text.CONSUMABLES,
   needs = { "holyLight" },
   events = { "UNIT_AURA", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD",
@@ -56,13 +95,8 @@ ns.Features.Register({
       return {}
     end
     local missing = {}
-    for _, reminder in ipairs(REMINDERS) do
-      if carried(reminder.items) and buffed(reminder) == false then
-        missing[#missing + 1] = reminder.label
-      end
-    end
-    if carried(OILS) and Read.MainHandEnchant() == false then
-      missing[#missing + 1] = Text.MANA_OIL
+    for _, item in ipairs(missingItems()) do
+      missing[#missing + 1] = item.label
     end
     local rows = {}
     if #missing > 0 then

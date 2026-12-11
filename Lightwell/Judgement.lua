@@ -24,17 +24,26 @@ local function activeSeal(ctx)
   return nil, nil, sawSecret
 end
 
-local function targetJudgement(ctx)
+-- Your Judgement debuff on a hostile target: its key and seconds left, or nil.
+local function judged(ctx)
   if not Read.UnitExists("target") or not Read.CanAttack("target") then
     return nil
   end
   for _, key in ipairs(Spells.JUDGEMENTS) do
     local status, aura = Read.Aura("target", Spells.Name(key), "HARMFUL|PLAYER")
     if status == "plain" then
-      return string.format(Text.JUDGED, SHORT[key], Text.Time(Read.AuraLeft(aura, ctx.now)))
+      return key, Read.AuraLeft(aura, ctx.now)
     end
   end
   return nil
+end
+
+local function targetJudgement(ctx)
+  local key, left = judged(ctx)
+  if key == nil then
+    return nil
+  end
+  return string.format(Text.JUDGED, SHORT[key], Text.Time(left))
 end
 
 ns.Features.Register({
@@ -42,6 +51,13 @@ ns.Features.Register({
   label = Text.JUDGEMENT,
   needs = { "judgement", "sealRighteousness", "sealCrusader", "sealLight", "sealWisdom", "sealFury", "sealJustice", "sealCommand" },
   events = { "UNIT_AURA", "SPELL_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED" },
+  icons = function(ctx)
+    local key, left = judged(ctx)
+    if key == nil then
+      return {}
+    end
+    return { judgement = { text = Text.Time(left) } }
+  end,
   view = function(ctx)
     local parts = {}
     local seal, left, secret = activeSeal(ctx)

@@ -27,7 +27,7 @@ local ACTIONS = {
 local ANYWHERE = { "COMBAT_LOG_EVENT_UNFILTERED", "CombatLogGetCurrentEventInfo" }
 
 -- The one chat line Lightwell may print: the load line, from this file, this exact line, once.
-Api.CHAT_SITE = { file = "Core.lua", text = "print(Text.LOADED)" }
+Api.CHAT_SITE = { file = "Core.lua", text = "print(string.format(Text.LOADED, shown, layout.name))" }
 
 -- "x and false or y" and "x and nil or y" always yield y: Lua's and/or is not a ternary for a falsy middle.
 local FALSY_TERNARY = { "and%s+false%s+or", "and%s+nil%s+or" }

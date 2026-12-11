@@ -1,4 +1,4 @@
-local Harness = require("spec.harness")
+local Harness = require("spec.harness").WithText()
 
 local function party()
   Harness.Party({ { "party1", "Tankard", { role = "TANK" } }, { "party2", "Bob" } })

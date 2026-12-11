@@ -4,14 +4,16 @@ local Read = ns.Read
 local Spells = ns.Spells
 local Group = ns.Group
 local Features = ns.Features
+local Layout = ns.Layout
 
--- Lightwell's spine: the class gate, the saved settings, one event frame that routes events to the
--- features and redraws the HUD at most every 0.1 s, a 1 s ticker that runs only while a timer shows,
--- and the slash commands. On any class but Paladin it unregisters its one event and does nothing else.
+-- Lightwell's spine: the class gate, the saved settings, the layout choice, one event frame that routes
+-- events to the features and redraws the icon HUD (and the optional text panel) at most every 0.1 s, a 1 s
+-- ticker that runs only while a timer shows, and the slash commands. On any class but Paladin it
+-- unregisters its one event and does nothing else.
 local Core = {}
 ns.Core = Core
 
-local SCHEMA = 1
+local SCHEMA = 2
 local COALESCE = 0.1
 local NOTICE_FOR = 4
 
@@ -21,6 +23,9 @@ Core.DEFAULTS = {
   fightMinutes = 8,
   illuminationRefundPct = 50,
   sanctifiedMaxPct = 60,
+  text = false,
+  layout = "auto",
+  icons = { x = 0, y = -100 },
   hud = { x = 0, y = -160 },
   report = { x = 0, y = 40 },
   options = { x = 300, y = 40 },
@@ -35,13 +40,18 @@ Core.DETECT_EVENTS = {
   PLAYER_LEVEL_UP = true,
 }
 
-Core.BASE_EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE" }
+Core.BASE_EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
+  "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "UNIT_POWER_FREQUENT", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
+
+-- Events that change only what the icons read themselves (usable, mana): a repaint, no feature work.
+Core.ICON_EVENTS = { SPELL_UPDATE_USABLE = true, UNIT_POWER_FREQUENT = true }
 
 -- Events about the player only, registered with RegisterUnitEvent.
 Core.PLAYER_EVENTS = {
   UNIT_SPELLCAST_SENT = true,
   UNIT_SPELLCAST_SUCCEEDED = true,
   UNIT_INVENTORY_CHANGED = true,
+  UNIT_POWER_FREQUENT = true,
 }
 
 local frame = CreateFrame("Frame")
@@ -53,6 +63,7 @@ local pending = false
 local ticker
 local notice
 local alerted = {}
+local layout = { name = "prot", rule = 3 }
 Core.failedEvents = {}
 Core.notes = {}
 
@@ -86,6 +97,9 @@ local function loadSettings()
   if db.tankName ~= nil and type(db.tankName) ~= "string" then
     db.tankName = nil
   end
+  if db.layout ~= "holy" and db.layout ~= "prot" then
+    db.layout = "auto"
+  end
   return db
 end
 
@@ -95,8 +109,21 @@ function Core.Context()
     combat = combat,
     snapshot = snapshot,
     settings = settings,
+    layout = layout.name,
     healKit = ns.HealKit.Read(),
   }
+end
+
+-- Picks the layout (Layout.Choose) from the pin, the talent trees or the spells, and keeps what decided.
+function Core.ChooseLayout()
+  local points, why = Read.TreePoints()
+  layout = { points = points, why = why }
+  layout.name, layout.rule = Layout.Choose(snapshot, settings.layout, points)
+  return layout
+end
+
+function Core.Layout()
+  return layout
 end
 
 -- A short reply to a slash command, shown as a HUD row for a few seconds instead of in chat.
@@ -133,7 +160,10 @@ function Core.Redraw()
   pending = false
   local ctx = Core.Context()
   local rows = {}
-  for _, state in ipairs(Features.Gate(snapshot, settings)) do
+  local states = Features.Gate(snapshot, settings)
+  local patches = Features.Patches(ctx, states, Core.notes)
+  local shown = ns.Icons.Render(layout.name, snapshot, patches)
+  for _, state in ipairs(states) do
     if state.active then
       local ok, list = pcall(state.feature.view, ctx, state.feature.state)
       if ok then
@@ -145,16 +175,27 @@ function Core.Redraw()
       end
     end
   end
+  playAlerts(rows)
+  -- With the text panel off it still shows a slash command's short reply, alone, for a few seconds.
+  local panel = {}
+  for _, row in ipairs(settings.text and rows or {}) do
+    panel[#panel + 1] = row
+  end
   if notice ~= nil and notice.expires > ctx.now then
-    rows[#rows + 1] = { text = notice.text, tone = "cue", timed = true }
+    panel[#panel + 1] = { text = notice.text, tone = "cue", timed = true }
   else
     notice = nil
   end
-  playAlerts(rows)
-  ns.Hud.Render(rows, snapshot)
+  ns.Hud.Render(panel, snapshot)
   local timed = false
+  for _, row in ipairs(panel) do
+    timed = timed or row.timed == true
+  end
   for _, row in ipairs(rows) do
     timed = timed or row.timed == true
+  end
+  for _, patch in pairs(patches) do
+    timed = timed or patch.text ~= nil
   end
   if timed and ticker == nil then
     ticker = C_Timer.NewTicker(1, tick)
@@ -162,7 +203,7 @@ function Core.Redraw()
     ticker:Cancel()
     ticker = nil
   end
-  return rows
+  return rows, shown
 end
 
 local function redrawSoon()
@@ -175,6 +216,7 @@ end
 
 function Core.Detect()
   snapshot = Spells.Detect(snapshot)
+  Core.ChooseLayout()
   return snapshot
 end
 
@@ -187,6 +229,9 @@ function Core.Settings()
 end
 
 function Core.Handle(event, ...)
+  if Core.ICON_EVENTS[event] then
+    return ns.Icons.Repaint()
+  end
   if Core.DETECT_EVENTS[event] then
     Core.Detect()
   elseif event == "PLAYER_REGEN_DISABLED" then
@@ -195,6 +240,9 @@ function Core.Handle(event, ...)
     combat = false
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
     groupSet = Group.Set()
+    if event == "PLAYER_ENTERING_WORLD" then
+      Core.ChooseLayout()
+    end
   elseif event == "UNIT_AURA" and not groupSet[(...)] then
     return
   end
@@ -265,14 +313,38 @@ function COMMANDS.tank(rest)
   Core.Notice(string.format(unit and Text.TANK_SET or Text.TANK_ABSENT, settings.tankName))
 end
 
+-- /lw move <x> <y> moves the icons' feet point; /lw move text <x> <y> moves the text panel.
 function COMMANDS.move(rest)
-  local x, y = rest:match("^(-?%d+)%s+(-?%d+)$")
+  local panel, rest2 = rest:match("^(text)%s+(.*)$")
+  local x, y = (rest2 or rest):match("^(-?%d+)%s+(-?%d+)$")
   if x == nil then
     return Core.Notice(Text.MOVE_USAGE)
   end
-  settings.hud = { x = tonumber(x), y = tonumber(y) }
-  ns.Hud.Place(settings.hud)
-  Core.Notice(string.format(Text.MOVED, tonumber(x), tonumber(y)))
+  local spot = { x = tonumber(x), y = tonumber(y) }
+  if panel then
+    settings.hud = spot
+    ns.Hud.Place(spot)
+  else
+    settings.icons = spot
+    ns.Icons.Place(spot)
+  end
+  Core.Notice(string.format(Text.MOVED, spot.x, spot.y))
+end
+
+function COMMANDS.layout(rest)
+  local word = rest:lower()
+  if word ~= "holy" and word ~= "prot" and word ~= "auto" then
+    return Core.Notice(Text.LAYOUT_USAGE)
+  end
+  settings.layout = word
+  Core.ChooseLayout()
+  Core.Notice(string.format(Text.LAYOUT_SET, word, layout.name))
+end
+
+function COMMANDS.text(rest)
+  settings.text = rest:lower() == "on"
+  ns.Options.Refresh()
+  Core.Notice(settings.text and Text.TEXT_ON or Text.TEXT_OFF)
 end
 
 function COMMANDS.reset()
@@ -282,6 +354,8 @@ function COMMANDS.reset()
   copyDefaults(settings, Core.DEFAULTS)
   settings.schema, settings.features = SCHEMA, {}
   ns.Hud.Place(settings.hud)
+  ns.Icons.Place(settings.icons)
+  Core.ChooseLayout()
   ns.Options.Refresh()
   Core.Notice(Text.RESET)
 end
@@ -332,13 +406,14 @@ local function start()
   Core.Detect()
   combat = Read.InCombat()
   groupSet = Group.Set()
+  ns.Icons.Build(settings)
   ns.Hud.Build(settings)
   registerAll()
   SLASH_LIGHTWELL1 = "/lw"
   SLASH_LIGHTWELL2 = "/lightwell"
   SlashCmdList.LIGHTWELL = Core.Slash
-  print(Text.LOADED)
-  Core.Redraw()
+  local _, shown = Core.Redraw()
+  print(string.format(Text.LOADED, shown, layout.name))
 end
 
 frame:SetScript("OnEvent", function(_, event, ...)

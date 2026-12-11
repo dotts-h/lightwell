@@ -2,7 +2,8 @@ local _, ns = ...
 local Read = ns.Read
 local Spells = ns.Spells
 
--- The one display panel: Blizzard's tooltip nine-slice, a row per line with the spell's icon, the game's
+-- The optional text panel (/lw text on; off by default), and the line that shows a slash command's reply.
+-- Blizzard's tooltip nine-slice, a row per line with the spell's icon, the game's
 -- own cooldown sweep for timers Lua may not read, and the text in Blizzard's small font. Every piece is
 -- a plain Frame, Cooldown, texture or font string, and nothing here enables the mouse, so clicks and
 -- camera drags pass straight through to HealKit and the world.
@@ -22,6 +23,11 @@ local TONES = {
 
 local panel
 local rows = {}
+
+-- The native template: a bare Cooldown draws no sweep on this client (Moonwell's v2b R9 lesson).
+local function newCooldown(parent)
+  return CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")
+end
 
 function Hud.Place(spot)
   panel:ClearAllPoints()
@@ -50,7 +56,7 @@ local function row(index)
   line.icon:SetSize(ICON, ICON)
   line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
   line.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-  line.sweep = CreateFrame("Cooldown", nil, line)
+  line.sweep = newCooldown(line)
   line.sweep:SetAllPoints(line.icon)
   line.sweep:SetDrawEdge(false)
   line.text = line:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")

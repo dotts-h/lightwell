@@ -1,22 +1,25 @@
 ## Interface: 16001
 ## Title: Lightwell
-## Notes: Holy Paladin helper for WoW Forever: Oath, Vigil, Holy Shock, mana, Blessings and more. Display only.
+## Notes: Paladin ability HUD for WoW Forever: icons with cooldowns, procs, range, and Seal, Aura and Blessing state. Display only.
 ## Author: Horia Radulescu
-## Version: 1.0.0
+## Version: 2.0.0
 ## OptionalDeps: HealKit
 ## SavedVariablesPerCharacter: LightwellDB
 
 Text.lua
 Read.lua
 Spells.lua
+Layout.lua
 Group.lua
 HealKit.lua
 Values.lua
 Features.lua
 Hud.lua
+Icons.lua
 Window.lua
 Options.lua
 Report.lua
+Buffs.lua
 Oath.lua
 Vigil.lua
 Shock.lua

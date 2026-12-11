@@ -1,4 +1,4 @@
-local Harness = require("spec.harness")
+local Harness = require("spec.harness").WithText()
 
 local SHOCK = 1311606
 

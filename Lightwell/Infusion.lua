@@ -24,6 +24,16 @@ ns.Features.Register({
       timed = true,
     } }
   end,
+  icons = function(ctx)
+    local status, aura = Read.Aura("player", Spells.Name("infusion"), "HELPFUL")
+    if status ~= "plain" then
+      return {}
+    end
+    return {
+      holyLight = { glow = true, text = Text.Time(Read.AuraLeft(aura, ctx.now)), tone = "cue" },
+      flash = { glow = true },
+    }
+  end,
   lines = function()
     return { Text.INFUSION_SOURCE }
   end,

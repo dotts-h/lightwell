@@ -24,10 +24,20 @@ local WORLD = {
   "GetCursorPosition", "hooksecurefunc", "HookScript", "SetOverrideBinding", "SetBinding", "SetCVar",
 }
 
--- The two windows that take the mouse while open: the /lw report and /lw options.
+-- The two windows that take the mouse while open: the /lw report and /lw options. A table instead of true
+-- allows exactly those lines in that file, as Moonwell's lint does: the icon HUD's native cooldown and
+-- spell-alert templates (neither takes input) and the line that turns the mouse off on each frame.
 Lint.INTERACTIVE = {
   ["Window.lua"] = true,
   ["Options.lua"] = true,
+  ["Hud.lua"] = {
+    ['return CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")'] = true,
+  },
+  ["Icons.lua"] = {
+    ['return CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")'] = true,
+    ['return CreateFrame("Frame", nil, parent, "ActionButtonSpellAlertTemplate")'] = true,
+    ["if not pcall(node.EnableMouse, node, false) then"] = true,
+  },
 }
 
 -- The line without its comment; a "--" inside a string literal is code, not a comment.
@@ -93,7 +103,8 @@ function Lint.Scan(file, source)
     number = number + 1
     local text = code(line:gsub("\r$", ""))
     local name = hit(text, WORLD)
-    if name == nil and not Lint.INTERACTIVE[file] then
+    local allowed = Lint.INTERACTIVE[file]
+    if name == nil and allowed ~= true and not (type(allowed) == "table" and allowed[text]) then
       name = hit(text, INPUT) or frameKind(text)
     end
     if name ~= nil then

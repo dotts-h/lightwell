@@ -21,8 +21,21 @@ function Text.Time(seconds)
   return string.format("%ds", math.ceil(seconds))
 end
 
-Text.LOADED = "Lightwell ready: /lw"
-Text.HELP = "/lw report | options | tank [name|clear] | move <x> <y> | set illum|sanctified|fight|oathwarn <n> | sound on|off | reset"
+-- The first count characters of a name, cut on a UTF-8 character boundary.
+function Text.Short(name, count)
+  local chars = {}
+  for char in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+    if #chars == count then
+      break
+    end
+    chars[#chars + 1] = char
+  end
+  return table.concat(chars)
+end
+
+Text.LOADED = "Lightwell ready: %d icons, %s layout. /lw report"
+Text.HELP = "/lw report | options | layout holy|prot|auto | text on|off | tank [name|clear] | move [text] <x> <y> | "
+  .. "set illum|sanctified|fight|oathwarn <n> | sound on|off | reset"
 Text.SEP = " · "
 Text.OR = " or "
 Text.YES = "yes"
@@ -124,9 +137,53 @@ Text.TANK_SET = "Tank: %s"
 Text.TANK_ABSENT = "Tank: %s (not in your group now)"
 Text.TANK_CLEARED = "Tank cleared"
 Text.TANK_USAGE = "/lw tank <name>, or target the tank and type /lw tank"
-Text.MOVE_USAGE = "/lw move <x> <y>, offsets from the screen centre"
-Text.MOVED = "HUD at %d, %d"
+Text.MOVE_USAGE = "/lw move <x> <y> moves the icons, /lw move text <x> <y> the text panel: offsets from the screen centre"
+Text.MOVED = "Moved to %d, %d"
 Text.RESET = "Settings reset"
+Text.LAYOUT_USAGE = "/lw layout holy, prot or auto"
+Text.LAYOUT_SET = "Layout %s: showing %s"
+Text.TEXT_ON = "Text panel on"
+Text.TEXT_OFF = "Text panel off"
+Text.BUFFS = "Buff icons (seal, aura, Righteous Fury)"
+Text.LAYOUT_NAMES = { prot = "Protection", holy = "Holy" }
+Text.H_LAYOUT = "== Layout =="
+Text.LAYOUT_LINE = "Layout: %s, by rule %d (%s)"
+Text.LAYOUT_RULES = {
+  "pinned with /lw layout",
+  "talent points: Holy when it has more than Protection and Retribution together",
+  "talent trees unreadable (%s): Holy when Holy Shock or Divine Favor is known and Holy Shield is not",
+}
+Text.LAYOUT_POINTS = "Talent points read: Holy %d, Protection %d, Retribution %d"
+Text.LAYOUT_NO_POINTS = "Talent points: unreadable (%s)"
+Text.H_ICONS = "== Icons (%s layout) =="
+Text.ICON_SHOWN = "%s: shown, id %s%s"
+Text.ICON_HIDDEN = "%s: hidden, %s"
+Text.ICON_SWEEP = " sweep %s"
+Text.ICON_RANGE_STATE = " range %s"
+Text.ICON_USABLE_STATE = " usable %s"
+Text.HIDDEN_WHY = {
+  unlearned = "not learned",
+  secret = "the client keeps whether it is learned secret",
+  replaced = "replaced by a learned upgrade",
+  inactive = "shown only while active",
+  idle = "nothing to track now",
+  mouse = "a frame took the mouse, so it stays hidden",
+}
+Text.ICON_TRACKER = "%s: %s"
+Text.TRACKER_NAMES = { mana = "Mana tracker", consumables = "Consumables tracker" }
+Text.MANA_SHORT = "%d%%"
+Text.ICONS_ELSEWHERE = "Learned, shown only in the other layout: %s"
+Text.ICONS_MOUSE = "Mouse: %d HUD frames checked, %d take the mouse"
+Text.ICONS_MOUSE_HIDDEN = "Hidden because a frame took the mouse: %s"
+Text.ICONS_GLOW = "Glow: %s"
+Text.GLOW_STATES = {
+  unused = "not needed yet",
+  native = "the native spell alert",
+  refused = "the template was refused, so no glow",
+  mouse = "the template takes the mouse, so no glow",
+}
+Text.ICONS_RANGE = "Range reads for %s: plain %d, secret %d, none %d"
+Text.OPT_TEXT = "Text panel (the v1 lines)"
 Text.SET_USAGE = "/lw set illum|sanctified|fight|oathwarn <number>"
 Text.SET_DONE = "%s = %s"
 Text.SOUND_ON = "Oath sound on"

@@ -68,7 +68,7 @@ local function stepper(parent, number)
 end
 
 local function build()
-  frame = ns.Window.Shell("LightwellOptions", 380, 520, Text.OPTIONS_TITLE, "options", settings)
+  frame = ns.Window.Shell("LightwellOptions", 380, 570, Text.OPTIONS_TITLE, "options", settings)
   frame.controls = {}
   local y = -42
   local function place(control, height)
@@ -83,6 +83,11 @@ local function build()
       settings.features[feature.key] = on
     end), 24)
   end
+  place(check(frame, Text.OPT_TEXT, function()
+    return settings.text == true
+  end, function(on)
+    settings.text = on
+  end), 24)
   place(check(frame, Text.OPT_SOUND, function()
     return settings.sound == true
   end, function(on)
@@ -96,8 +101,8 @@ local function build()
   local previous
   for _, step in ipairs(Options.NUDGES) do
     local button = ns.Window.Button(frame, step.label, function()
-      settings.hud = { x = settings.hud.x + step.x, y = settings.hud.y + step.y }
-      ns.Hud.Place(settings.hud)
+      settings.icons = { x = settings.icons.x + step.x, y = settings.icons.y + step.y }
+      ns.Icons.Place(settings.icons)
     end)
     button:SetSize(26, 20)
     if previous == nil then

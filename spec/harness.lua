@@ -47,7 +47,7 @@ Harness.HOLY_60 = { 10329, 19943, 1311606, 1311595, 1328548, 20216, 10310, 1020,
   20349, 20293, 20308, 25290, 25291, 20217, 25918, 25916, 25898, 10293, 19746, 437063, 20210, 1311074 }
 
 -- Logs in a level-60 Holy Paladin; setup(world) runs after the kit is in place.
-function Harness.Holy(setup)
+function Harness.Holy(setup, text)
   Harness.Login(function(world)
     for _, id in ipairs(Harness.HOLY_60) do
       world.known[id] = true
@@ -55,7 +55,7 @@ function Harness.Holy(setup)
     if setup ~= nil then
       setup(world)
     end
-  end)
+  end, text)
 end
 
 -- Events the stub client accepts; LEARNED_SPELL_IN_TAB is gone on the modern client.
@@ -65,7 +65,7 @@ for _, event in ipairs({
   "TRAIT_CONFIG_UPDATED", "PLAYER_LEVEL_UP", "UNIT_AURA", "GROUP_ROSTER_UPDATE", "PLAYER_FOCUS_CHANGED",
   "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "SPELL_UPDATE_COOLDOWN", "UNIT_SPELLCAST_SENT",
   "UNIT_SPELLCAST_SUCCEEDED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA",
-  "UNIT_INVENTORY_CHANGED", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED",
+  "UNIT_INVENTORY_CHANGED", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED", "SPELL_UPDATE_USABLE", "UNIT_POWER_FREQUENT",
 }) do
   Harness.EVENTS[event] = true
 end
@@ -313,6 +313,24 @@ local function frameMethods(extra)
       text.font = font
       return text
     end,
+    CreateMaskTexture = function(self)
+      return new("Texture", nil, self)
+    end,
+    SetFrameLevel = function(self, level)
+      self.level = level
+    end,
+    GetFrameLevel = function(self)
+      return self.level or 1
+    end,
+    GetChildren = function(self)
+      local frames = {}
+      for _, child in ipairs(self.children) do
+        if child.kind ~= "Texture" and child.kind ~= "FontString" then
+          frames[#frames + 1] = child
+        end
+      end
+      return unpack(frames)
+    end,
   }
   for key, value in pairs(extra or {}) do
     methods[key] = value
@@ -329,11 +347,24 @@ Methods.Cooldown = frameMethods({
     end
     self.duration = duration
   end,
+  SetCooldown = function(self, start, length)
+    if isSecret(start) or isSecret(length) then
+      error("harness: SetCooldown got a secret", 2)
+    end
+    self.duration = { start = start, length = length }
+  end,
   Clear = function(self)
     self.duration = nil
   end,
   SetDrawEdge = function(self, on)
     self.edge = on
+  end,
+  SetHideCountdownNumbers = function(self, hide)
+    self.hideNumbers = hide
+  end,
+  GetCountdownFontString = function(self)
+    self.digits = self.digits or new("FontString", nil, self)
+    return self.digits
   end,
 })
 Methods.ScrollFrame = frameMethods({
@@ -391,6 +422,24 @@ Methods.Texture = {
   SetTexture = function(self, texture)
     self.texture = texture
   end,
+  SetAtlas = function(self, name)
+    self.atlas = name
+  end,
+  SetVertexColor = function(self, r, g, b)
+    self.vertex = { r, g, b }
+  end,
+  SetDesaturated = function(self, on)
+    self.desaturated = on == true
+  end,
+  AddMaskTexture = function(self, mask)
+    self.mask = mask
+  end,
+  SetAlphaFromBoolean = function(self, value)
+    if not isSecret(value) and type(value) ~= "boolean" then
+      error("harness: SetAlphaFromBoolean needs a boolean", 2)
+    end
+    self.alphaFromBoolean = value
+  end,
   SetTexCoord = function(self, ...)
     self.texCoord = { ... }
   end,
@@ -399,6 +448,9 @@ Methods.Texture = {
   end,
 }
 Methods.FontString = {
+  SetFontObject = function(self, font)
+    self.fontObject = font
+  end,
   SetText = function(self, text)
     if isSecret(text) then
       error("harness: SetText got a secret", 2)
@@ -473,9 +525,25 @@ local function install()
     if not Methods[kind] or kind == "Region" or kind == "Texture" or kind == "FontString" then
       error("harness: CreateFrame cannot make " .. tostring(kind), 2)
     end
+    if template == "ActionButtonSpellAlertTemplate" and W.alertTemplate == false then
+      error("harness: unknown template " .. template, 2)
+    end
     local widget = new(kind, name, parent, template)
     if template == "UICheckButtonTemplate" then
       widget.mouse = true
+    end
+    if template == "ActionButtonSpellAlertTemplate" then
+      local loop = { playing = false }
+      function loop.Play()
+        loop.playing = true
+      end
+      function loop.Stop()
+        loop.playing = false
+      end
+      function loop.IsPlaying()
+        return loop.playing
+      end
+      widget.ProcLoop = loop
     end
     return widget
   end
@@ -806,8 +874,9 @@ end
 
 -- Driving the client ----------------------------------------------------------------------------
 
--- A fresh world and client. setup(world) edits the world before the client is installed.
-function Harness.Reset(setup)
+-- A fresh world and client. setup(world) edits the world before the client is installed. text: start with
+-- the optional text panel on, as the v1 specs that read its rows need.
+function Harness.Reset(setup, text)
   W = freshWorld()
   for _, id in ipairs(Harness.LEVEL_13) do
     W.known[id] = true
@@ -816,6 +885,9 @@ function Harness.Reset(setup)
     setup(W)
   end
   install()
+  if text then
+    rawset(_G, "LightwellDB", { text = true })
+  end
   return W
 end
 
@@ -880,8 +952,8 @@ function Harness.Flush()
 end
 
 -- Loads the addon and logs in.
-function Harness.Login(setup)
-  Harness.Reset(setup)
+function Harness.Login(setup, text)
+  Harness.Reset(setup, text)
   Harness.Load()
   Harness.Fire("PLAYER_LOGIN")
   Harness.Fire("PLAYER_ENTERING_WORLD", true, false)
@@ -972,6 +1044,21 @@ function Harness.Slash(line)
     end
   end
   error("no slash command " .. tostring(command))
+end
+
+-- The harness with the text panel on at every login: for the v1 specs that read the panel's rows.
+function Harness.WithText()
+  local proxy = setmetatable({}, { __index = Harness })
+  function proxy.Reset(setup)
+    return Harness.Reset(setup, true)
+  end
+  function proxy.Login(setup)
+    return Harness.Login(setup, true)
+  end
+  function proxy.Holy(setup)
+    return Harness.Holy(setup, true)
+  end
+  return proxy
 end
 
 return Harness

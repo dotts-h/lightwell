@@ -55,6 +55,15 @@ ns.Features.Register({
       state.sentFree = nil
     end,
   },
+  icons = function(ctx, state)
+    local patch = {}
+    if state.timer ~= nil and ctx.now < state.timer.from + state.timer.length then
+      patch.cooldownAt = { state.timer.from, state.timer.length }
+    elseif state.unknownAt ~= nil and ctx.now - state.unknownAt < UNKNOWN_FOR and Read.Cooldown(ctx.snapshot.holyShock.id) == nil then
+      patch.text, patch.tone = Text.UNKNOWN_NAME, "info"
+    end
+    return { holyShock = patch }
+  end,
   view = function(ctx, state)
     local spellID = ctx.snapshot.holyShock.id
     local row = { spell = "holyShock", tone = "ok", timed = true }

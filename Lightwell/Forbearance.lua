@@ -23,8 +23,39 @@ local function friendly(unit)
   return unit == "player" or (Read.UnitExists(unit) and Read.CanAssist(unit))
 end
 
+-- The Forbearance time on unit as text, or nil when it has none (or the read is not plain).
+local function blockedFor(unit, now)
+  local status, aura = Read.Aura(unit, Spells.Name("forbearance"), "HARMFUL")
+  if status ~= "plain" then
+    return nil
+  end
+  return Text.Time(Read.AuraLeft(aura, now))
+end
+
+-- Divine Shield and Divine Protection go on you; Blessing of Protection and Lay on Hands on your friendly
+-- target, else your mouseover, else you.
+local function icons(ctx)
+  local patches = {}
+  local mine = blockedFor("player", ctx.now)
+  local other = mine
+  for _, unit in ipairs({ "target", "mouseover" }) do
+    if friendly(unit) and not Read.IsUnit(unit, "player") then
+      other = blockedFor(unit, ctx.now)
+      break
+    end
+  end
+  for _, key in ipairs(BLOCKED) do
+    local text = SELF_ONLY[key] and mine or other
+    if text ~= nil then
+      patches[key] = { blocked = text }
+    end
+  end
+  return patches
+end
+
 ns.Features.Register({
   key = "forbearance",
+  icons = icons,
   label = Text.FORBEARANCE,
   needs = BLOCKED,
   events = { "UNIT_AURA", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" },

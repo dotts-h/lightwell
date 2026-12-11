@@ -9,10 +9,11 @@ local Features = { list = {}, byKey = {} }
 ns.Features = Features
 
 -- feature = { key, label, needs = { spell keys }, events = { names }, on = { EVENT = fn(state, ctx, ...) },
---             tick = fn(state, ctx), view = fn(ctx, state) -> rows, lines = fn(ctx, state) -> report lines }
+--             tick = fn(state, ctx), view = fn(ctx, state) -> text rows, icons = fn(ctx, state) -> { [icon key] = patch },
+--             lines = fn(ctx, state) -> report lines }
 function Features.Register(feature)
   assert(type(feature.key) == "string" and Features.byKey[feature.key] == nil, "feature key")
-  assert(type(feature.view) == "function", "feature view")
+  assert(type(feature.view) == "function" or type(feature.icons) == "function", "feature view or icons")
   feature.needs = feature.needs or {}
   feature.events = feature.events or {}
   feature.on = feature.on or {}
@@ -67,4 +68,37 @@ function Features.Events()
   end
   table.sort(events)
   return events
+end
+
+-- Fields where any feature's true wins; every other field takes the last feature's plain value.
+local ANY = { glow = true, missing = true }
+
+-- Every active feature's icon patches merged by key, in registry order. A secret field is dropped, so the
+-- painter only ever compares plain values. failed[key] gets the error of a feature whose icons call failed.
+function Features.Patches(ctx, states, failed)
+  local merged = {}
+  for _, state in ipairs(states) do
+    local feature = state.feature
+    if state.active and feature.icons ~= nil then
+      local ok, patches = pcall(feature.icons, ctx, feature.state)
+      if not ok then
+        failed[feature.key] = tostring(patches)
+      else
+        for key, patch in pairs(patches) do
+          local target = merged[key] or {}
+          merged[key] = target
+          for field, value in pairs(patch) do
+            if not ns.Read.IsSecret(value) then
+              if ANY[field] then
+                target[field] = target[field] or value
+              else
+                target[field] = value
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  return merged
 end
