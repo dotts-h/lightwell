@@ -12,16 +12,13 @@ local SHORT = {
   judgementJustice = "JoJ",
 }
 
+-- The seal on you, as Seal.lua read it: its name and seconds left, or nil and whether the read was unknown.
 local function activeSeal(ctx)
-  local sawSecret = false
-  for _, key in ipairs(Spells.KnownWith(ctx.snapshot, "seal")) do
-    local status, aura = Read.Aura("player", Spells.Name(key), "HELPFUL")
-    if status == "plain" then
-      return Spells.Name(key), Read.AuraLeft(aura, ctx.now)
-    end
-    sawSecret = sawSecret or status == "secret"
+  local seal = ns.Seal.Refresh(ctx)
+  if seal.state == "on" then
+    return seal.name or Text.UNKNOWN_NAME, ns.Seal.Left(ctx.now)
   end
-  return nil, nil, sawSecret
+  return nil, nil, seal.state == "unknown"
 end
 
 -- Your Judgement debuff on a hostile target: its key and seconds left, or nil.

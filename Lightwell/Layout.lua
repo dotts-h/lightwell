@@ -13,10 +13,7 @@ ns.Layout = Layout
 -- onlyActive: shown only while lit. tracker: not a spell; shown only while a feature patches show = true.
 -- item: a tracker's default art.
 Layout.ICONS = {
-  sealRighteousness = {},
-  sealCrusader = {},
-  sealLight = {},
-  sealWisdom = {},
+  seal = { tracker = true, item = 13511 },
   judgement = { range = "harm" },
   swiftJudgement = { range = "harm" },
   holyStrike = { range = "harm" },
@@ -66,13 +63,13 @@ end
 
 Layout.LAYOUTS = {
   prot = {
-    row = { "sealRighteousness", "sealCrusader", "judgement", "swiftJudgement", "holyStrike", "consecration", "holyShield", "hammer" },
+    row = { "seal", "judgement", "swiftJudgement", "holyStrike", "consecration", "holyShield", "hammer" },
     left = { join({ "righteousFury" }, AURAS), BLESSINGS },
     right = { { "divineProtection", "divineShield", "bop", "layOnHands", "holyLight", "flash", "purify", "cleanse" } },
   },
   holy = {
     row = { "holyShock", "holyLight", "flash", "divineFavor", "layOnHands", "purify", "cleanse", "judgement" },
-    left = { { "sealWisdom", "sealLight", "sealRighteousness", "sealCrusader" }, AURAS, BLESSINGS },
+    left = { { "seal" }, AURAS, BLESSINGS },
     right = { { "oath", "vigil" }, { "divineShield", "divineProtection", "bop", "hammer", "mana", "consumables" } },
   },
 }

@@ -129,6 +129,47 @@ function Read.Aura(unit, name, filter)
   return "secret"
 end
 
+-- Whether a plain "no such aura" can be believed: the client's own C_Secrets answer, else only out of combat
+-- (Huntledge's Read.aurasOpen: while auras are secret, a lookup by name answers nil for an aura that is up).
+function Read.AurasOpen()
+  local secrets = C_Secrets
+  local fn = type(secrets) == "table" and api(secrets.ShouldAurasBeSecret) or nil
+  if fn ~= nil then
+    local ok, hidden = pcall(fn)
+    if ok and not isSecret(hidden) and type(hidden) == "boolean" then
+      return not hidden
+    end
+  end
+  return Read.InCombat() == false
+end
+
+-- Every aura on unit by index, as the client hands them: the plain tables, and "plain" or "secret" (some entry,
+-- or the read, was secret or failed). Stops at the first plain nil.
+function Read.Auras(unit, filter)
+  local fn = api(C_UnitAuras and C_UnitAuras.GetAuraDataByIndex)
+  if fn == nil then
+    note("auraScan", "missing")
+    return {}, "secret"
+  end
+  local list, hidden = {}, false
+  for index = 1, 40 do
+    local ok, aura = pcall(fn, unit, index, filter)
+    if not ok then
+      hidden = true
+      break
+    end
+    if isSecret(aura) then
+      hidden = true
+    elseif type(aura) == "table" then
+      list[#list + 1] = aura
+    else
+      break
+    end
+  end
+  note("auraScan", hidden and "secret" or "plain")
+  return list, hidden and "secret" or "plain"
+end
+
 -- The first harmful aura the player can dispel on unit ("HARMFUL|RAID"), as Read.Aura answers.
 function Read.Dispellable(unit)
   local aura, status = call("table", api(C_UnitAuras and C_UnitAuras.GetAuraDataByIndex), unit, 1, "HARMFUL|RAID")

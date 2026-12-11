@@ -54,7 +54,7 @@ end
 
 local LEVEL_13 = {
   "bop", "devotion", "divineProtection", "hammer", "holyLight", "holyStrike", "judgement", "layOnHands", "might",
-  "purify", "righteousFury", "sealCrusader", "sealRighteousness",
+  "purify", "righteousFury", "seal",
 }
 
 describe("the icon HUD at level 13, Protection", function()
@@ -62,18 +62,18 @@ describe("the icon HUD at level 13, Protection", function()
     Harness.Login()
   end)
 
-  it("shows exactly the 13 icons a level-13 Paladin has learned", function()
+  it("shows exactly the 12 icons a level-13 Paladin has learned", function()
     assert.are.same(LEVEL_13, shown())
   end)
 
   it("puts the rotation under the feet, buffs on the left and defence on the right", function()
-    assert.are.same({ "sealRighteousness", "sealCrusader", "judgement", "holyStrike", "hammer" }, ordered("row"))
+    assert.are.same({ "seal", "judgement", "holyStrike", "hammer" }, ordered("row"))
     assert.are.same({ "righteousFury", "devotion", "might" }, ordered("left"))
     assert.are.same({ "divineProtection", "bop", "layOnHands", "holyLight", "purify" }, ordered("right"))
   end)
 
   it("centres the row on the feet point and gives each left family its own column", function()
-    local first, last = widget("sealRighteousness").slot, widget("hammer").slot
+    local first, last = widget("seal").slot, widget("hammer").slot
     assert.are.equal(0, first.x + last.x, "the row is centred")
     assert.is_true(widget("devotion").slot.x == widget("righteousFury").slot.x)
     assert.is_true(widget("might").slot.x < widget("devotion").slot.x, "Blessings start the next column outward")
@@ -87,14 +87,14 @@ describe("the icon HUD at level 13, Protection", function()
   end)
 
   it("says how many icons show in its one load line", function()
-    assert.are.same({ "Lightwell ready: 13 icons, prot layout. /lw report" }, Harness.Printed())
+    assert.are.same({ "Lightwell ready: 12 icons, prot layout. /lw report" }, Harness.Printed())
   end)
 
   it("adds Consecration when it is learned, without a reload", function()
     Harness.World().known[26573] = true
     Harness.Fire("SPELLS_CHANGED")
     Harness.Flush()
-    assert.are.same({ "sealRighteousness", "sealCrusader", "judgement", "holyStrike", "consecration", "hammer" }, ordered("row"))
+    assert.are.same({ "seal", "judgement", "holyStrike", "consecration", "hammer" }, ordered("row"))
   end)
 
   it("adds Retribution Aura, Holy Shield and Swift Judgement as they are learned", function()
@@ -103,8 +103,7 @@ describe("the icon HUD at level 13, Protection", function()
     end
     Harness.Fire("SPELLS_CHANGED")
     Harness.Flush()
-    assert.are.same({ "sealRighteousness", "sealCrusader", "judgement", "swiftJudgement", "holyStrike", "holyShield", "hammer" },
-      ordered("row"))
+    assert.are.same({ "seal", "judgement", "swiftJudgement", "holyStrike", "holyShield", "hammer" }, ordered("row"))
     assert.are.same({ "righteousFury", "devotion", "retribution", "might" }, ordered("left"))
   end)
 
@@ -139,8 +138,8 @@ describe("buff state on the icons", function()
     Harness.Login()
   end)
 
-  it("dims the seals, the aura, the Blessing and Righteous Fury while none is up", function()
-    for _, key in ipairs({ "sealRighteousness", "sealCrusader", "devotion", "might", "righteousFury" }) do
+  it("dims the seal, the aura, the Blessing and Righteous Fury while none is up", function()
+    for _, key in ipairs({ "seal", "devotion", "might", "righteousFury" }) do
       assert.is_true(widget(key).icon.desaturated, key)
       assert.are.equal(0.5, widget(key).frame.alpha, key)
     end
@@ -152,12 +151,10 @@ describe("buff state on the icons", function()
     aura("Blessing of Might", { left = 3000 })
     aura("Righteous Fury", { left = 1700 })
     refresh()
-    for _, key in ipairs({ "sealRighteousness", "devotion", "might", "righteousFury" }) do
+    for _, key in ipairs({ "seal", "devotion", "might", "righteousFury" }) do
       assert.is_false(widget(key).icon.desaturated, key)
       assert.are.equal(1, widget(key).frame.alpha, key)
     end
-    assert.is_true(widget("sealCrusader").icon.desaturated, "the other seal stays dim")
-    assert.are.equal("25s", widget("sealRighteousness").text.text, "a seal's last minute shows")
   end)
 
   it("counts a Greater Blessing as the Blessing being up", function()
@@ -165,18 +162,6 @@ describe("buff state on the icons", function()
     refresh()
     assert.is_false(widget("might").icon.desaturated)
     assert.is_false(widget("might").missing)
-  end)
-
-  it("borders the first seal when no seal is up in combat, and only then", function()
-    assert.is_false(widget("sealRighteousness").missing, "out of combat no border")
-    Harness.World().combat = true
-    Harness.Fire("PLAYER_REGEN_DISABLED")
-    Harness.Flush()
-    assert.is_true(widget("sealRighteousness").missing)
-    assert.is_false(widget("sealCrusader").missing, "one icon per family")
-    aura("Seal of the Crusader", { left = 30 })
-    refresh()
-    assert.is_false(widget("sealRighteousness").missing)
   end)
 
   it("borders the aura when you run none, and the Blessing out of combat when you have none", function()
@@ -202,7 +187,7 @@ describe("buff state on the icons", function()
     Harness.World().combat = true
     Harness.Fire("PLAYER_REGEN_DISABLED")
     refresh()
-    for _, key in ipairs({ "sealRighteousness", "devotion", "righteousFury" }) do
+    for _, key in ipairs({ "seal", "devotion", "righteousFury" }) do
       assert.are.equal("unknown", widget(key).lit, key)
       assert.is_false(widget(key).icon.desaturated, key)
       assert.is_false(widget(key).missing, key)
@@ -322,8 +307,7 @@ describe("the Holy layout", function()
   end)
 
   it("places the healer's kit", function()
-    assert.are.same({ "sealWisdom", "sealLight", "sealRighteousness", "sealCrusader", "devotion", "concentration", "might",
-      "wisdom", "kings" }, ordered("left"))
+    assert.are.same({ "seal", "devotion", "concentration", "might", "wisdom", "kings" }, ordered("left"))
     assert.are.same({ "bop", "divineProtection", "divineShield", "hammer", "oath", "vigil" }, shown("right"))
   end)
 

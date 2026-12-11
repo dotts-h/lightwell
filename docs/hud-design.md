@@ -58,7 +58,7 @@ The saved offset moves F (`/lw move <x> <y>`, default 0, -100). The v1 text pane
 
 ### Protection (the default, and what he levels with)
 
-- **row (rotation):** Seal of Righteousness, Seal of the Crusader, Judgement, Swift Judgement, Holy Strike, Consecration, Holy Shield, Hammer of Justice.
+- **row (rotation):** Seal (one icon for the active seal), Judgement, Swift Judgement, Holy Strike, Consecration, Holy Shield, Hammer of Justice.
 - **left, column 1 (fury and auras):** Righteous Fury, Devotion Aura, Retribution Aura, Concentration Aura, and the three resistance auras and Sanctity Aura only while active.
 - **left, column 2 (Blessings):** Blessing of Might, Blessing of Wisdom, Blessing of Kings, Blessing of Sanctuary.
 - **right (defence and heals):** Divine Protection, Divine Shield, Blessing of Protection, Lay on Hands, Holy Light, Flash of Light, Purify (replaced by Cleanse).
@@ -66,7 +66,7 @@ The saved offset moves F (`/lw move <x> <y>`, default 0, -100). The v1 text pane
 ### Holy
 
 - **row (healing):** Holy Shock, Holy Light, Flash of Light, Divine Favor, Lay on Hands, Purify (replaced by Cleanse), Judgement.
-- **left, column 1 (seals):** Seal of Wisdom, Seal of Light, Seal of Righteousness, Seal of the Crusader.
+- **left, column 1:** Seal (the active seal).
 - **left, column 2 (auras):** the auras as in Protection.
 - **left, column 3 (Blessings):** the four Blessings.
 - **right, column 1 (who):** Oath of Light, Light's Vigil.
@@ -93,7 +93,7 @@ The levels come from `wowhead.com/forever/search` (saved as `_research/s_*.html`
 | 6 | Seal of the Crusader 21082, Divine Protection 498, Holy Strike 679 |
 | 8 | Purify 1152, Hammer of Justice 853 |
 | 10 | Lay on Hands 633, Blessing of Protection 1022, Righteous Fury 25780 |
-| **13** | **all of the above: 13 icons** |
+| **13** | **all of the above: 12 icons (one Seal icon for both seals)** |
 | 14 | Blessing of Wisdom 19742 |
 | 16 | Retribution Aura 7294 |
 | 20 | Consecration 26573, Flash of Light 19750, Blessing of Kings 20217 |
@@ -105,7 +105,7 @@ Holy Strike is real on Forever (ranks 679 to 10333; Forever moved rank 1 to leve
 
 At 13 the Protection layout shows:
 
-- **row:** Seal of Righteousness, Seal of the Crusader, Judgement, Holy Strike, Hammer of Justice.
+- **row:** Seal (Seal of Righteousness or Seal of the Crusader, whichever is on), Judgement, Holy Strike, Hammer of Justice.
 - **left, column 1:** Righteous Fury, Devotion Aura. **Column 2:** Blessing of Might.
 - **right:** Divine Protection, Blessing of Protection, Lay on Hands, Holy Light, Purify.
 
@@ -117,7 +117,7 @@ Glow is the native proc loop and means "act now": procs and urgent calls only. T
 | --- | --- | --- | --- | --- | --- |
 | any spell on cooldown | | | | | the client's own countdown numbers on the sweep (GCD skipped) |
 | Divine Shield, Divine Protection, BoP, Lay on Hands | | Forbearance on the unit it would be cast on | | | Forbearance time |
-| Seal | that seal is on you | known, not on you (0.5 alpha) | | no seal on you, in combat | seal time left under 60 s |
+| Seal (one icon, the active seal's art) | a seal is on you; the sweep runs its 30 s | no seal on you (keeps the last seal's art) | | no seal on you, in combat | `?` while unknown: the client hid your buffs |
 | Judgement | | | | | your Judgement on the hostile target: time left |
 | Aura | that aura is yours and up | known, not up | | none of your auras is up | |
 | Blessing | that Blessing (or its Greater) is on you | known, not on you | | out of combat, no long Blessing on you | out of combat, the count of group members missing one |
@@ -174,7 +174,7 @@ After building each icon (and its glow), Lightwell walks the icon's frame tree w
 
 ## Specs
 
-- A level-13 Protection Paladin shows exactly the 13 icons listed above, in their groups, and no others.
+- A level-13 Protection Paladin shows exactly the 12 icons listed above, in their groups, and no others.
 - Learning Consecration (fire `SPELLS_CHANGED`) adds its icon to the row.
 - More Holy points than the other two trees switches to the Holy layout. `/lw layout prot` pins it back. `/lw layout auto` releases it.
 - Buff icons light from aura data: a Seal, an Aura, a Blessing and Righteous Fury on you light their icons. Removing them desaturates them. No seal in combat makes the seal icons glow.
@@ -189,3 +189,14 @@ After building each icon (and its glow), Lightwell walks the icon's frame tree w
 2. **Range events.** Moonwell also listens to `SPELL_RANGE_CHECK_UPDATE` for spells that answer nil to a direct read. Lightwell reads directly on target and mouseover changes and every 0.2 s. A spell that never answers a direct read shows no tint. The report counts plain, secret and none range answers per icon, so such a spell is visible there.
 3. **Tree order.** Points are read by tab order (Holy, Protection, Retribution), as Moonwell relies on for the Priest. The report prints the raw points, so a different order on the Paladin shows at once.
 4. **Repaint cost.** About 25 icons repaint every 0.2 s while shown, each with up to four API reads. That is the same order as Moonwell's 0.1 s strip of 7, and unmeasured here.
+
+## The seal read (fix after Horia's 11 Dec test)
+
+v1 and the first HUD read each seal by name with `GetAuraDataBySpellName` and took a `nil` as "no seal". On Forever that lookup answers `nil` while the client hides auras (Huntledge's `Read.aurasOpen` notes the same), so Horia saw "No seal" with a seal up. `Seal.lua` now:
+
+1. scans the player's buffs with `GetAuraDataByIndex` and matches each by spell ID (every Wowhead Forever rank of all seven seals) or by name, and takes any other buff named "Seal of ..." too;
+2. falls back to the lookup by name, then to UNIT_AURA's payload (an added seal, or the plain removal of the seal it holds), as Huntledge does;
+3. says "none" only when the list was readable: `C_Secrets.ShouldAurasBeSecret` plainly false, or out of combat, or other buffs read plainly;
+4. otherwise keeps the last seal while its own timer runs, then shows "unknown" (`?`, full colour, no border).
+
+One Seal icon replaces the per-seal icons. It shows the active seal's art and a sweep from the aura's own expiry and duration (30 s), or the aura's duration object when its times are secret. The report prints the state, the read path and the buffs seen.

@@ -52,7 +52,7 @@ describe("class gate", function()
 
   it("prints exactly one line on a Paladin", function()
     Harness.Login()
-    assert.are.same({ "Lightwell ready: 13 icons, prot layout. /lw report" }, Harness.Printed())
+    assert.are.same({ "Lightwell ready: 12 icons, prot layout. /lw report" }, Harness.Printed())
     Harness.Slash("/lw tank Bob")
     Harness.Slash("/lw nonsense")
     Harness.Slash("/lw report")

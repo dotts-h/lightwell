@@ -7,12 +7,12 @@ If a step fails, type `/lw report`, press **Copy**, press Ctrl+C, and paste the 
 ## 1. Log in and see your abilities
 
 1. Copy the `Lightwell` folder from the PR's CI artifact (or the repo) to `World of Warcraft\_forever_\Interface\AddOns\Lightwell`, so that `Lightwell.toc` sits directly in it. Log in on the level-13 Human Paladin.
-   *Expected:* chat shows one Lightwell line, `Lightwell ready: 13 icons, prot layout. /lw report`. **Ability icons sit around your character**, in Blizzard's action-button frames:
-   - **Under your feet, left to right:** Seal of Righteousness, Seal of the Crusader, Judgement, Holy Strike, Hammer of Justice.
+   *Expected:* chat shows one Lightwell line, `Lightwell ready: 12 icons, prot layout. /lw report`. **Ability icons sit around your character**, in Blizzard's action-button frames:
+   - **Under your feet, left to right:** the Seal icon (one icon that shows whichever seal is on you), Judgement, Holy Strike, Hammer of Justice.
    - **Left of your character:** Righteous Fury and Devotion Aura in one column, and Blessing of Might in a second column further out.
    - **Right of your character, top to bottom:** Divine Protection, Blessing of Protection, Lay on Hands, Holy Light, Purify.
 
-   Seals, Devotion Aura, Blessing of Might and Righteous Fury are grey and half see-through until you cast them. Devotion Aura and Blessing of Might have an orange border (no aura, no Blessing). If you see fewer than 13 icons, the load line's count and the report's Icons section say which are hidden and why.
+   The Seal icon, Devotion Aura, Blessing of Might and Righteous Fury are grey and half see-through until you cast them. Devotion Aura and Blessing of Might have an orange border (no aura, no Blessing). If you see fewer than 12 icons, the load line's count and the report's Icons section say which are hidden and why.
 2. Type `/reload`.
    *Expected:* the same single chat line and the same icons. No other Lightwell text in chat, then or later.
 
@@ -33,18 +33,18 @@ If a step fails, type `/lw report`, press **Copy**, press Ctrl+C, and paste the 
 
 ## 3. Buff state on the icons
 
-9. Cast Seal of Righteousness.
-   *Expected:* its icon lights up (full colour). In the seal's last minute its time shows on the icon. Seal of the Crusader stays grey.
-10. Cast Seal of the Crusader.
-    *Expected:* Seal of the Crusader lights up and Seal of Righteousness goes grey.
+9. **Cast each seal you know, one after another** (at 13: Seal of Righteousness and Seal of the Crusader, plus Seal of Fury if your spellbook has it). Wait a few seconds between them.
+   *Expected:* after each cast the Seal icon under your feet **changes to that seal's picture**, lights up, and a dark sweep with numbers **counts down from 30**. Casting the next seal swaps the picture and restarts the sweep at 30. It never shows "No seal" or goes grey while a seal is on you, in or out of combat. In `/lw report` the line `Seal: on, <seal name> (aura id …, read by …)` names it. If it is wrong, the line under it, `Your buffs at the last seal read: …`, shows what the client gave. Copy the report and send it.
+10. Let the seal run out (30 s) out of combat.
+    *Expected:* the Seal icon goes grey (it keeps the last seal's picture) with no border. If it shows `?` instead, the client hid your buffs at that moment. That is the "unknown" state, never "missing".
 11. Cast Devotion Aura.
     *Expected:* its icon lights up and its orange border goes away.
 12. Cast Blessing of Might on yourself.
     *Expected:* its icon lights up and its orange border goes away.
 13. Cast Righteous Fury.
     *Expected:* its icon lights up. Right-click the buff off: it goes grey again. Solo it never gets a border. In a group, Righteous Fury off gives it an orange border.
-14. Let your seal run out and pull a mob.
-    *Expected:* in combat with no seal, Seal of Righteousness gets an orange border. It clears when you cast a seal.
+14. With Devotion Aura up, let your seal run out and pull a mob.
+    *Expected:* in combat with no seal, the Seal icon gets an orange border. It clears when you cast a seal. If the client hides your buffs in combat, it shows `?` and no border instead. It should never border while a seal is on you.
 
 ## 4. Cooldowns, range and mana
 

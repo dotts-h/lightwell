@@ -334,7 +334,7 @@ local function paint(key, snapshot, patch)
   if Layout.ICONS[key].tracker then
     if patch.cooldownAt ~= nil then
       widget.cooldown:SetCooldown(patch.cooldownAt[1], patch.cooldownAt[2])
-    else
+    elseif patch.duration == nil or not pcall(widget.cooldown.SetCooldownFromDurationObject, widget.cooldown, patch.duration, true) then
       widget.cooldown:Clear()
     end
     widget.wash:Hide()

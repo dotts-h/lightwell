@@ -1,0 +1,253 @@
+local Harness = require("spec.harness")
+
+local SEALS = {
+  { key = "sealRighteousness", name = "Seal of Righteousness", id = 20154 },
+  { key = "sealCrusader", name = "Seal of the Crusader", id = 21082 },
+  { key = "sealFury", name = "Seal of Fury", id = 1311649 },
+  { key = "sealJustice", name = "Seal of Justice", id = 20164 },
+  { key = "sealWisdom", name = "Seal of Wisdom", id = 20166 },
+  { key = "sealLight", name = "Seal of Light", id = 20165 },
+  { key = "sealCommand", name = "Seal of Command", id = 20375 },
+}
+
+local function seal()
+  return Harness.ns.Icons.Widget("seal")
+end
+
+local function current()
+  return Harness.ns.Seal.Current()
+end
+
+-- Logs in knowing every seal's listed rank, so each one has a known spell behind it.
+local function login(setup)
+  Harness.Login(function(world)
+    for _, entry in ipairs(SEALS) do
+      world.known[entry.id] = true
+    end
+    if setup ~= nil then
+      setup(world)
+    end
+  end)
+end
+
+local function put(fields)
+  fields.fromPlayer = true
+  return Harness.Aura("player", fields)
+end
+
+local function auraEvent(info)
+  Harness.Fire("UNIT_AURA", "player", info)
+  Harness.Flush()
+end
+
+local function combat()
+  Harness.World().combat = true
+  Harness.Fire("PLAYER_REGEN_DISABLED")
+  Harness.Flush()
+end
+
+describe("the seal icon", function()
+  for _, entry in ipairs(SEALS) do
+    it("shows " .. entry.name .. " read by name", function()
+      login()
+      put({ name = entry.name, left = 30 })
+      auraEvent()
+      assert.are.equal("on", current().state)
+      assert.are.equal(entry.key, current().key)
+      assert.is_true(seal().lit)
+      assert.is_false(seal().missing)
+      assert.is_false(seal().icon.desaturated)
+    end)
+  end
+
+  for _, entry in ipairs(SEALS) do
+    it("shows " .. entry.name .. " by every rank's spell ID, with no readable name", function()
+      login()
+      for _, id in ipairs(Harness.ns.Spells.byKey[entry.key].ids) do
+        Harness.ClearAuras("player")
+        put({ spellId = id, left = 30 })
+        auraEvent()
+        assert.are.equal(entry.key, current().key, entry.name .. " rank " .. id)
+        assert.are.equal(id, seal().icon.texture, "the icon swaps to the active seal's art")
+      end
+    end)
+  end
+
+  it("finds the seal when the client's lookup by name answers nil (the v1 bug)", function()
+    login(function(world)
+      world.byNameBlind = true
+    end)
+    put({ name = "Seal of Righteousness", spellId = 20287, left = 30 })
+    auraEvent()
+    assert.are.equal("on", current().state)
+    assert.are.equal("scan", current().via)
+    assert.is_true(seal().lit)
+  end)
+
+  it("swaps the icon when another seal replaces the first", function()
+    login()
+    local first = put({ name = "Seal of Righteousness", spellId = 20154, left = 30 })
+    auraEvent()
+    assert.are.equal(20154, seal().icon.texture)
+    for index, aura in ipairs(Harness.World().auras.player) do
+      if aura == first then
+        table.remove(Harness.World().auras.player, index)
+      end
+    end
+    put({ name = "Seal of the Crusader", spellId = 21082, left = 30 })
+    auraEvent()
+    assert.are.equal(21082, seal().icon.texture)
+    assert.are.equal("sealCrusader", current().key)
+  end)
+
+  it("sweeps the time left out of 30 seconds", function()
+    login()
+    local aura = put({ name = "Seal of Righteousness", spellId = 20154, left = 30, duration = 30 })
+    auraEvent()
+    assert.are.same({ start = aura.expirationTime - 30, length = 30 }, seal().cooldown.duration)
+    local before = Harness.ns.Seal.Left(Harness.World().time)
+    Harness.Advance(10)
+    assert.are.same({ start = aura.expirationTime - 30, length = 30 }, seal().cooldown.duration)
+    assert.is_true(math.abs(before - 10 - Harness.ns.Seal.Left(Harness.World().time)) < 1e-6, "counts down")
+  end)
+
+  it("shows a seal that never ends without a sweep, still lit", function()
+    login()
+    put({ name = "Seal of Justice", spellId = 20164 })
+    auraEvent()
+    assert.is_true(seal().lit)
+  end)
+end)
+
+describe("the seal icon when the client hides auras", function()
+  it("never says missing on a secret read, and keeps the seal it knew while its time runs", function()
+    login()
+    put({ name = "Seal of Righteousness", spellId = 20154, left = 30 })
+    auraEvent()
+    combat()
+    Harness.World().auras.player = "secret"
+    auraEvent()
+    assert.are.equal("on", current().state)
+    assert.is_true(current().kept)
+    assert.is_true(seal().lit)
+    assert.is_false(seal().missing)
+  end)
+
+  it("shows unknown, not missing, once the kept seal's time is over and reads stay secret", function()
+    login()
+    put({ name = "Seal of Righteousness", spellId = 20154, left = 30 })
+    auraEvent()
+    combat()
+    Harness.World().auras.player = "secret"
+    Harness.Advance(31)
+    auraEvent()
+    assert.are.equal("unknown", current().state)
+    assert.are.equal("unknown", seal().lit)
+    assert.is_false(seal().missing)
+    assert.are.equal("?", seal().text.text)
+    assert.are.equal(20154, seal().icon.texture, "the last seal's art stays")
+  end)
+
+  it("treats a nil read while the client says auras are secret as unknown", function()
+    login(function(world)
+      world.aurasSecret = true
+      world.byNameBlind = true
+    end)
+    combat()
+    auraEvent()
+    assert.are.equal("unknown", current().state)
+    assert.is_false(seal().missing)
+    assert.is_false(seal().icon.desaturated)
+  end)
+
+  it("treats an empty list in combat as unknown when the client does not say auras are open", function()
+    login()
+    combat()
+    auraEvent()
+    assert.are.equal("unknown", current().state)
+    assert.is_false(seal().missing)
+  end)
+
+  it("takes a seal from UNIT_AURA's payload when the scan is secret", function()
+    login(function(world)
+      world.auras.player = "secret"
+    end)
+    combat()
+    auraEvent({ addedAuras = { { name = "Seal of the Crusader", spellId = 21082, auraInstanceID = 77, expirationTime = 1030,
+      duration = 30 } } })
+    assert.are.equal("on", current().state)
+    assert.are.equal("payload", current().via)
+    assert.are.equal("sealCrusader", current().key)
+    assert.is_true(seal().lit)
+  end)
+
+  it("takes the seal's removal from the payload as a real no-seal", function()
+    login(function(world)
+      world.auras.player = "secret"
+    end)
+    combat()
+    auraEvent({ addedAuras = { { name = "Seal of the Crusader", spellId = 21082, auraInstanceID = 77, expirationTime = 1030,
+      duration = 30 } } })
+    auraEvent({ removedAuraInstanceIDs = { 77 } })
+    assert.are.equal("none", current().state)
+    Harness.Advance(0.5)
+    assert.are.equal("none", current().state, "a later secret read does not undo a plain removal")
+    assert.is_true(seal().missing)
+  end)
+end)
+
+describe("a real no-seal", function()
+  it("dims the seal icon out of combat, without the border", function()
+    login()
+    auraEvent()
+    assert.are.equal("none", current().state)
+    assert.is_false(seal().lit)
+    assert.is_true(seal().icon.desaturated)
+    assert.is_false(seal().missing)
+  end)
+
+  it("borders it in combat when the buff list reads plainly", function()
+    login(function(world)
+      world.aurasSecret = false
+    end)
+    put({ name = "Devotion Aura", spellId = 465 })
+    combat()
+    auraEvent()
+    assert.are.equal("none", current().state)
+    assert.is_true(seal().missing)
+  end)
+
+  it("borders it in combat when other buffs read plainly and none is a seal", function()
+    login()
+    put({ name = "Devotion Aura", spellId = 465 })
+    combat()
+    auraEvent()
+    assert.are.equal("none", current().state)
+    assert.is_true(seal().missing)
+  end)
+end)
+
+describe("the seal in the text panel and the report", function()
+  it("names the seal in the v1 line even when the lookup by name answers nil", function()
+    Harness.WithText().Login(function(world)
+      world.byNameBlind = true
+    end)
+    put({ name = "Seal of Righteousness", spellId = 20154, left = 30 })
+    auraEvent()
+    local found = false
+    for _, line in ipairs(Harness.HudLines()) do
+      found = found or line:find("Seal of Righteousness", 1, true) ~= nil
+      assert.is_nil(line:find("No seal", 1, true), line)
+    end
+    assert.is_true(found)
+  end)
+
+  it("reports the seal state, how it was read and the buffs it saw", function()
+    login()
+    put({ name = "Seal of Righteousness", spellId = 20154, left = 30 })
+    auraEvent()
+    local text = Harness.ns.Report.Text()
+    assert.matches("Seal: on, Seal of Righteousness (aura id 20154, read by scan)", text, 1, true)
+    assert.matches("Your buffs at the last seal read: Seal of Righteousness 20154", text, 1, true)
+  end)
+end)

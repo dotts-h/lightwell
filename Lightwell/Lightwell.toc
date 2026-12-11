@@ -20,6 +20,7 @@ Window.lua
 Options.lua
 Report.lua
 Buffs.lua
+Seal.lua
 Oath.lua
 Vigil.lua
 Shock.lua

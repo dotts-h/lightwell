@@ -486,6 +486,7 @@ local function auraCopy(aura, unitToken)
     expirationTime = aura.expirationTime,
     duration = aura.duration,
     auraInstanceID = aura.id,
+    icon = aura.spellId,
     dispelName = aura.dispelName,
     sourceUnit = aura.fromPlayer and "player" or nil,
   }
@@ -705,6 +706,9 @@ local function install()
   end
   G.C_UnitAuras = {
     GetAuraDataBySpellName = function(token, name, filter)
+      if W.byNameBlind then
+        return nil
+      end
       local list = W.auras[token]
       if list == "secret" then
         return Harness.Secret({})
@@ -736,6 +740,15 @@ local function install()
       return { aura = id }
     end,
   }
+  if W.aurasSecret ~= nil then
+    G.C_Secrets = {
+      ShouldAurasBeSecret = function()
+        return W.aurasSecret
+      end,
+    }
+  else
+    G.C_Secrets = nil
+  end
   G.UnitPower = function()
     return W.power
   end

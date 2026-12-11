@@ -171,8 +171,14 @@ Text.HIDDEN_WHY = {
   broken = "a client call failed (see below)",
 }
 Text.ICON_TRACKER = "%s: %s"
-Text.TRACKER_NAMES = { mana = "Mana tracker", consumables = "Consumables tracker" }
+Text.TRACKER_NAMES = { mana = "Mana tracker", consumables = "Consumables tracker", seal = "Seal" }
 Text.MANA_SHORT = "%d%%"
+Text.SEAL_FEATURE = "Seal icon"
+Text.SEAL_STATES = { on = "on", none = "none", unknown = "unknown (the client hid your buffs)" }
+Text.SEAL_STATE = "Seal: %s, %s (aura id %s, read by %s), %s left"
+Text.SEAL_KEPT = ", kept through hidden reads"
+Text.SEAL_BUFFS = "Your buffs at the last seal read: %s"
+Text.TRACKER_SEAL = "Seal"
 Text.ICONS_ELSEWHERE = "Learned, shown only in the other layout: %s"
 Text.ICONS_MOUSE = "Mouse: %d HUD frames checked, %d take the mouse"
 Text.ICONS_BROKEN = "Hidden for the session, its build failed: %s (%s)"
