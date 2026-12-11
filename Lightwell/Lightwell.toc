@@ -1,0 +1,31 @@
+## Interface: 16001
+## Title: Lightwell
+## Notes: Holy Paladin helper for WoW Forever: Oath, Vigil, Holy Shock, mana, Blessings and more. Display only.
+## Author: Horia Radulescu
+## Version: 1.0.0
+## OptionalDeps: HealKit
+## SavedVariablesPerCharacter: LightwellDB
+
+Text.lua
+Read.lua
+Spells.lua
+Group.lua
+HealKit.lua
+Values.lua
+Features.lua
+Hud.lua
+Window.lua
+Options.lua
+Report.lua
+Oath.lua
+Vigil.lua
+Shock.lua
+Infusion.lua
+Cooldowns.lua
+Forbearance.lua
+Judgement.lua
+Cleanse.lua
+Mana.lua
+Blessings.lua
+Consumables.lua
+Core.lua

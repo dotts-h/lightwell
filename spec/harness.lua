@@ -1,0 +1,912 @@
+-- A stub WoW Forever client for Lightwell's specs: a world model the spec edits (class, spells, auras,
+-- group, cooldowns, mana, items, talents), the API surface Lightwell calls, widgets that record what
+-- was drawn and whether they take the mouse, events, timers and a clock. Secret values behave like the
+-- client's: issecretvalue is true and arithmetic, ordering, concatenation and indexing raise errors.
+-- A widget method the harness does not know raises too, so a call the client lacks fails the spec.
+
+local Harness = {}
+
+local ADDON = "Lightwell"
+
+-- Spells by ID, as the client names them (independent of the addon's own table).
+Harness.CATALOG = {
+  [635] = "Holy Light", [10329] = "Holy Light", [19750] = "Flash of Light", [19943] = "Flash of Light",
+  [20473] = "Holy Shock", [20930] = "Holy Shock", [1311606] = "Holy Shock",
+  [1310911] = "Light's Vigil", [1311595] = "Light's Vigil", [1328548] = "Oath of Light",
+  [20216] = "Divine Favor", [633] = "Lay on Hands", [10310] = "Lay on Hands", [642] = "Divine Shield",
+  [1020] = "Divine Shield", [498] = "Divine Protection", [5573] = "Divine Protection",
+  [1022] = "Blessing of Protection", [5599] = "Blessing of Protection", [10278] = "Blessing of Protection",
+  [1152] = "Purify", [4987] = "Cleanse", [20271] = "Judgement",
+  [20293] = "Seal of Righteousness", [21084] = "Seal of Righteousness", [20308] = "Seal of the Crusader",
+  [21082] = "Seal of the Crusader", [20349] = "Seal of Light", [20165] = "Seal of Light",
+  [20357] = "Seal of Wisdom", [20166] = "Seal of Wisdom", [20423] = "Seal of Fury", [20164] = "Seal of Justice",
+  [20375] = "Seal of Command",
+  [19740] = "Blessing of Might", [25291] = "Blessing of Might", [19742] = "Blessing of Wisdom",
+  [25290] = "Blessing of Wisdom", [20217] = "Blessing of Kings", [20911] = "Blessing of Sanctuary",
+  [25916] = "Greater Blessing of Might", [25782] = "Greater Blessing of Might", [25918] = "Greater Blessing of Wisdom",
+  [25894] = "Greater Blessing of Wisdom", [25898] = "Greater Blessing of Kings", [25899] = "Greater Blessing of Sanctuary",
+  [465] = "Devotion Aura", [10293] = "Devotion Aura", [7294] = "Retribution Aura", [10301] = "Retribution Aura",
+  [19746] = "Concentration Aura", [19896] = "Shadow Resistance Aura", [19898] = "Frost Resistance Aura",
+  [19900] = "Fire Resistance Aura", [20218] = "Sanctity Aura",
+  [426065] = "Infusion of Light", [437063] = "Infusion of Light", [20210] = "Illumination",
+  [1311074] = "Sanctified Judgement", [1310899] = "Reverence",
+  [25771] = "Forbearance", [20186] = "Judgement of Wisdom", [20185] = "Judgement of Light",
+  [21183] = "Judgement of the Crusader", [20184] = "Judgement of Justice",
+  [17627] = "Distilled Wisdom", [24363] = "Mana Regeneration",
+}
+
+-- Spells a level-13 Protection Paladin knows (rank IDs as Classic trains them).
+Harness.LEVEL_13 = { 635, 21084, 21082, 20271, 465, 19740, 1152, 633, 498, 1022 }
+
+-- Events the stub client accepts; LEARNED_SPELL_IN_TAB is gone on the modern client.
+Harness.EVENTS = {}
+for _, event in ipairs({
+  "PLAYER_LOGIN", "PLAYER_ENTERING_WORLD", "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_TALENT_UPDATE",
+  "TRAIT_CONFIG_UPDATED", "PLAYER_LEVEL_UP", "UNIT_AURA", "GROUP_ROSTER_UPDATE", "PLAYER_FOCUS_CHANGED",
+  "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "SPELL_UPDATE_COOLDOWN", "UNIT_SPELLCAST_SENT",
+  "UNIT_SPELLCAST_SUCCEEDED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA",
+  "UNIT_INVENTORY_CHANGED", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED",
+}) do
+  Harness.EVENTS[event] = true
+end
+
+-- Secret values ---------------------------------------------------------------------------------
+
+local SecretMeta = {}
+local function refuse()
+  error("attempt to use a secret value", 2)
+end
+for _, key in ipairs({ "__add", "__sub", "__mul", "__div", "__mod", "__pow", "__unm", "__concat", "__lt", "__le",
+  "__index", "__newindex", "__call", "__len" }) do
+  SecretMeta[key] = refuse
+end
+SecretMeta.__tostring = function()
+  return "<secret>"
+end
+
+function Harness.Secret(value)
+  return setmetatable({ value = value }, SecretMeta)
+end
+
+local function isSecret(value)
+  return type(value) == "table" and getmetatable(value) == SecretMeta
+end
+Harness.IsSecret = isSecret
+
+-- World -----------------------------------------------------------------------------------------
+
+local W
+
+local function unit(name, extra)
+  local record = { name = name, exists = true, connected = true, dead = false, role = "NONE", mt = false, friendly = true }
+  for key, value in pairs(extra or {}) do
+    record[key] = value
+  end
+  return record
+end
+Harness.Unit = unit
+
+function Harness.World()
+  return W
+end
+
+local function freshWorld()
+  return {
+    class = "PALADIN",
+    time = 1000,
+    known = {},
+    auras = {},
+    units = { player = unit("Wystan") },
+    raid = false,
+    group = false,
+    cooldowns = {},
+    baseCooldowns = {},
+    costs = {},
+    power = 3000,
+    maxPower = 4000,
+    regen = { 2, 0.6 },
+    crit = 10,
+    combat = false,
+    instance = nil,
+    items = {},
+    mainHandEnchant = false,
+    talents = nil,
+    tooltips = {},
+    addons = {},
+    healKitDB = nil,
+    printed = {},
+    sounds = {},
+    timers = {},
+    frames = {},
+    nextAura = 1,
+  }
+end
+
+-- Widgets ---------------------------------------------------------------------------------------
+
+local Methods = {}
+
+local function new(kind, name, parent, template)
+  local widget = {
+    kind = kind,
+    name = name,
+    parent = parent,
+    template = template,
+    shown = true,
+    scripts = {},
+    events = {},
+    unitEvents = {},
+    points = {},
+    children = {},
+    width = 0,
+    height = 0,
+    mouse = kind == "Button" or kind == "CheckButton" or kind == "EditBox",
+    index = #W.frames + 1,
+  }
+  setmetatable(widget, {
+    __index = function(_, key)
+      local method = Methods[kind] and Methods[kind][key] or Methods.Region[key]
+      if method == nil then
+        error(string.format("harness: %s has no method %s", kind, tostring(key)), 2)
+      end
+      return method
+    end,
+  })
+  if parent ~= nil and type(parent) == "table" and parent.children ~= nil then
+    parent.children[#parent.children + 1] = widget
+  end
+  if kind ~= "Texture" and kind ~= "FontString" then
+    W.frames[#W.frames + 1] = widget
+  end
+  if name ~= nil then
+    rawset(_G, name, widget)
+  end
+  return widget
+end
+
+Methods.Region = {
+  SetSize = function(self, w, h)
+    self.width, self.height = w, h
+  end,
+  SetWidth = function(self, w)
+    self.width = w
+  end,
+  SetHeight = function(self, h)
+    self.height = h
+  end,
+  GetWidth = function(self)
+    return self.width
+  end,
+  GetHeight = function(self)
+    return self.height
+  end,
+  SetPoint = function(self, ...)
+    self.points[#self.points + 1] = { ... }
+  end,
+  ClearAllPoints = function(self)
+    self.points = {}
+  end,
+  GetPoint = function(self, index)
+    local point = self.points[index or 1]
+    if point == nil then
+      return nil
+    end
+    return point[1], point[2], point[3], point[4], point[5]
+  end,
+  SetAllPoints = function(self, target)
+    self.points = { { "ALL", target } }
+  end,
+  Show = function(self)
+    self.shown = true
+  end,
+  Hide = function(self)
+    self.shown = false
+  end,
+  IsShown = function(self)
+    return self.shown
+  end,
+  IsVisible = function(self)
+    local node = self
+    while node ~= nil and node ~= UIParent do
+      if not node.shown then
+        return false
+      end
+      node = node.parent
+    end
+    return true
+  end,
+  SetAlpha = function(self, alpha)
+    self.alpha = alpha
+  end,
+  GetParent = function(self)
+    return self.parent
+  end,
+}
+
+local function frameMethods(extra)
+  local methods = {
+    SetScript = function(self, script, handler)
+      self.scripts[script] = handler
+    end,
+    GetScript = function(self, script)
+      return self.scripts[script]
+    end,
+    RegisterEvent = function(self, event)
+      if not Harness.EVENTS[event] then
+        error("Attempt to register unknown event \"" .. event .. "\"", 2)
+      end
+      self.events[event] = true
+    end,
+    RegisterUnitEvent = function(self, event, ...)
+      if not Harness.EVENTS[event] then
+        error("Attempt to register unknown event \"" .. event .. "\"", 2)
+      end
+      self.events[event] = true
+      self.unitEvents[event] = { ... }
+    end,
+    UnregisterEvent = function(self, event)
+      self.events[event] = nil
+    end,
+    UnregisterAllEvents = function(self)
+      self.events = {}
+    end,
+    IsEventRegistered = function(self, event)
+      return self.events[event] == true
+    end,
+    SetFrameStrata = function(self, strata)
+      self.strata = strata
+    end,
+    SetClampedToScreen = function(self, on)
+      self.clamped = on
+    end,
+    SetMovable = function(self, on)
+      self.movable = on
+    end,
+    EnableMouse = function(self, on)
+      self.mouse = on == true
+    end,
+    IsMouseEnabled = function(self)
+      return self.mouse
+    end,
+    EnableMouseWheel = function(self, on)
+      self.wheel = on == true
+    end,
+    RegisterForDrag = function(self, ...)
+      self.drag = { ... }
+    end,
+    StartMoving = function(self)
+      self.moving = true
+    end,
+    StopMovingOrSizing = function(self)
+      self.moving = false
+    end,
+    SetScale = function(self, scale)
+      self.scale = scale
+    end,
+    CreateTexture = function(self)
+      return new("Texture", nil, self)
+    end,
+    CreateFontString = function(self, _, _, font)
+      local text = new("FontString", nil, self)
+      text.font = font
+      return text
+    end,
+  }
+  for key, value in pairs(extra or {}) do
+    methods[key] = value
+  end
+  return methods
+end
+
+Methods.Frame = frameMethods()
+Methods.Button = frameMethods()
+Methods.Cooldown = frameMethods({
+  SetCooldownFromDurationObject = function(self, duration)
+    if type(duration) ~= "table" then
+      error("SetCooldownFromDurationObject needs a duration object", 2)
+    end
+    self.duration = duration
+  end,
+  Clear = function(self)
+    self.duration = nil
+  end,
+  SetDrawEdge = function(self, on)
+    self.edge = on
+  end,
+})
+Methods.ScrollFrame = frameMethods({
+  SetScrollChild = function(self, child)
+    self.child = child
+  end,
+  GetVerticalScrollRange = function()
+    return 0
+  end,
+  GetVerticalScroll = function()
+    return 0
+  end,
+  SetVerticalScroll = function(self, offset)
+    self.offset = offset
+  end,
+})
+Methods.EditBox = frameMethods({
+  SetMultiLine = function(self, on)
+    self.multiLine = on
+  end,
+  SetAutoFocus = function(self, on)
+    self.autoFocus = on
+  end,
+  SetMaxLetters = function(self, count)
+    self.maxLetters = count
+  end,
+  SetFontObject = function(self, font)
+    self.fontObject = font
+  end,
+  SetText = function(self, text)
+    self.text = text
+  end,
+  GetText = function(self)
+    return self.text
+  end,
+  HighlightText = function(self)
+    self.highlighted = true
+  end,
+  SetFocus = function(self)
+    self.focus = true
+  end,
+  ClearFocus = function(self)
+    self.focus = false
+  end,
+})
+Methods.CheckButton = frameMethods({
+  SetChecked = function(self, on)
+    self.checked = on == true
+  end,
+  GetChecked = function(self)
+    return self.checked == true
+  end,
+})
+Methods.Texture = {
+  SetTexture = function(self, texture)
+    self.texture = texture
+  end,
+  SetTexCoord = function(self, ...)
+    self.texCoord = { ... }
+  end,
+  SetColorTexture = function(self, ...)
+    self.color = { ... }
+  end,
+}
+Methods.FontString = {
+  SetText = function(self, text)
+    if isSecret(text) then
+      error("harness: SetText got a secret", 2)
+    end
+    self.text = text
+  end,
+  GetText = function(self)
+    return self.text
+  end,
+  SetTextColor = function(self, r, g, b)
+    self.color = { r, g, b }
+  end,
+  SetJustifyH = function(self, justify)
+    self.justify = justify
+  end,
+  GetStringWidth = function(self)
+    return #(self.text or "") * 6
+  end,
+}
+
+-- Client API ------------------------------------------------------------------------------------
+
+local function auraCopy(aura, unitToken)
+  if aura.secret then
+    return Harness.Secret(aura)
+  end
+  local copy = {
+    name = aura.name,
+    spellId = aura.spellId,
+    expirationTime = aura.expirationTime,
+    duration = aura.duration,
+    auraInstanceID = aura.id,
+    dispelName = aura.dispelName,
+    sourceUnit = aura.fromPlayer and "player" or nil,
+  }
+  if aura.secretTime then
+    copy.expirationTime = Harness.Secret(aura.expirationTime)
+  end
+  copy.unit = unitToken
+  return copy
+end
+
+local function matches(aura, filter)
+  local harmful = filter:find("HARMFUL", 1, true) ~= nil
+  if (aura.harmful == true) ~= harmful then
+    return false
+  end
+  if filter:find("PLAYER", 1, true) and not aura.fromPlayer then
+    return false
+  end
+  if filter:find("RAID", 1, true) and not aura.dispellable then
+    return false
+  end
+  return true
+end
+
+local function knownByName(name)
+  local best
+  for id, on in pairs(W.known) do
+    if on and Harness.CATALOG[id] == name and (best == nil or id > best) then
+      best = id
+    end
+  end
+  return best
+end
+
+local function install()
+  local G = _G
+  G.UIParent = nil
+  G.UIParent = new("Frame", "UIParent", nil)
+  G.CreateFrame = function(kind, name, parent, template)
+    if not Methods[kind] or kind == "Region" or kind == "Texture" or kind == "FontString" then
+      error("harness: CreateFrame cannot make " .. tostring(kind), 2)
+    end
+    local widget = new(kind, name, parent, template)
+    if template == "UICheckButtonTemplate" then
+      widget.mouse = true
+    end
+    return widget
+  end
+  G.issecretvalue = isSecret
+  G.print = function(...)
+    local parts = {}
+    for index = 1, select("#", ...) do
+      parts[#parts + 1] = tostring((select(index, ...)))
+    end
+    W.printed[#W.printed + 1] = table.concat(parts, " ")
+  end
+  G.GetTime = function()
+    return W.time
+  end
+  G.GetBuildInfo = function()
+    return "1.60.1", "71139", "Dec 2026", 16001
+  end
+  G.InCombatLockdown = function()
+    return W.combat
+  end
+  G.UnitClass = function(token)
+    if token ~= "player" then
+      return nil
+    end
+    if isSecret(W.class) then
+      return W.class, W.class, 2
+    end
+    return W.class:sub(1, 1) .. W.class:sub(2):lower(), W.class, 2
+  end
+  local function record(token)
+    if W.units[token] ~= nil then
+      return W.units[token]
+    end
+    return nil
+  end
+  G.UnitName = function(token)
+    local u = record(token)
+    return u and u.name or nil
+  end
+  G.UnitExists = function(token)
+    local u = record(token)
+    return u ~= nil and u.exists
+  end
+  G.UnitIsUnit = function(a, b)
+    local ua, ub = record(a), record(b)
+    return ua ~= nil and ub ~= nil and ua.name == ub.name
+  end
+  G.UnitIsConnected = function(token)
+    local u = record(token)
+    return u ~= nil and u.connected
+  end
+  G.UnitIsDeadOrGhost = function(token)
+    local u = record(token)
+    return u ~= nil and u.dead
+  end
+  G.UnitCanAssist = function(_, token)
+    local u = record(token)
+    return u ~= nil and u.friendly
+  end
+  G.UnitCanAttack = function(_, token)
+    local u = record(token)
+    return u ~= nil and not u.friendly
+  end
+  G.UnitGroupRolesAssigned = function(token)
+    local u = record(token)
+    return u and u.role or "NONE"
+  end
+  G.GetPartyAssignment = function(kind, token)
+    local u = record(token)
+    return kind == "MAINTANK" and u ~= nil and u.mt == true
+  end
+  G.IsInRaid = function()
+    return W.raid
+  end
+  G.IsInGroup = function()
+    return W.group or W.raid
+  end
+  G.GetNumGroupMembers = function()
+    local count = 0
+    for token in pairs(W.units) do
+      if token:match("^raid%d+$") then
+        count = count + 1
+      end
+    end
+    return count
+  end
+  G.IsInInstance = function()
+    return W.instance ~= nil, W.instance or "none"
+  end
+  G.C_AddOns = {
+    IsAddOnLoaded = function(name)
+      return W.addons[name] == true
+    end,
+  }
+  G.C_Spell = {
+    GetSpellInfo = function(spell)
+      if type(spell) == "number" then
+        local name = Harness.CATALOG[spell]
+        return name and { name = name, spellID = spell, iconID = spell } or nil
+      end
+      local id = knownByName(spell)
+      return id and { name = spell, spellID = id, iconID = id } or nil
+    end,
+    GetSpellTexture = function(id)
+      return id
+    end,
+    GetSpellCooldown = function(id)
+      local cd = W.cooldowns[id]
+      if cd == "secret" then
+        return Harness.Secret({})
+      end
+      return cd or { startTime = 0, duration = 0, isOnGCD = false }
+    end,
+    GetSpellCooldownDuration = function(id)
+      return { spell = id }
+    end,
+    GetSpellPowerCost = function(id)
+      return { { type = 0, cost = W.costs[id] or 0 } }
+    end,
+  }
+  G.C_SpellBook = {
+    IsSpellKnown = function(id)
+      if W.knownSecret then
+        return Harness.Secret(W.known[id] == true)
+      end
+      return W.known[id] == true
+    end,
+  }
+  G.IsPlayerSpell = G.C_SpellBook.IsSpellKnown
+  G.GetSpellBaseCooldown = function(id)
+    return W.baseCooldowns[id] or 0, 0
+  end
+  G.C_UnitAuras = {
+    GetAuraDataBySpellName = function(token, name, filter)
+      local list = W.auras[token]
+      if list == "secret" then
+        return Harness.Secret({})
+      end
+      for _, aura in ipairs(list or {}) do
+        if aura.name == name and matches(aura, filter or "HELPFUL") then
+          return auraCopy(aura, token)
+        end
+      end
+      return nil
+    end,
+    GetAuraDataByIndex = function(token, index, filter)
+      local list = W.auras[token]
+      if list == "secret" then
+        return Harness.Secret({})
+      end
+      local found = 0
+      for _, aura in ipairs(list or {}) do
+        if matches(aura, filter) then
+          found = found + 1
+          if found == index then
+            return auraCopy(aura, token)
+          end
+        end
+      end
+      return nil
+    end,
+    GetAuraDuration = function(_, id)
+      return { aura = id }
+    end,
+  }
+  G.UnitPower = function()
+    return W.power
+  end
+  G.UnitPowerMax = function()
+    return W.maxPower
+  end
+  G.UnitPowerPercent = function()
+    if W.percent ~= nil then
+      return W.percent
+    end
+    return Harness.Secret(0)
+  end
+  G.CurveConstants = { ScaleTo100 = 1 }
+  G.GetManaRegen = function()
+    return W.regen[1], W.regen[2]
+  end
+  G.GetSpellCritChance = function()
+    return W.crit
+  end
+  G.C_Item = {
+    GetItemCount = function(id)
+      local item = W.items[id]
+      return item and item.count or 0
+    end,
+    GetItemSpell = function(id)
+      local item = W.items[id]
+      return item and item.spell or nil
+    end,
+  }
+  G.C_Container = {
+    GetItemCooldown = function(id)
+      local item = W.items[id]
+      if item == nil or item.cooldown == nil then
+        return 0, 0, 1
+      end
+      return item.cooldown[1], item.cooldown[2], 1
+    end,
+  }
+  G.GetWeaponEnchantInfo = function()
+    return W.mainHandEnchant
+  end
+  G.C_TooltipInfo = {
+    GetSpellByID = function(id)
+      local lines = W.tooltips[id]
+      if lines == nil then
+        return nil
+      end
+      local tip = { lines = {} }
+      for _, text in ipairs(lines) do
+        tip.lines[#tip.lines + 1] = { leftText = text }
+      end
+      return tip
+    end,
+  }
+  if W.talents ~= nil then
+    local nodes = {}
+    for _, talent in ipairs(W.talents) do
+      nodes[#nodes + 1] = talent
+    end
+    G.C_ClassTalents = {
+      GetActiveConfigID = function()
+        return 1
+      end,
+    }
+    G.C_Traits = {
+      GetConfigInfo = function()
+        return { treeIDs = { 1 } }
+      end,
+      GetTreeNodes = function()
+        local ids = {}
+        for index in ipairs(nodes) do
+          ids[index] = index
+        end
+        return ids
+      end,
+      GetNodeInfo = function(_, node)
+        return { currentRank = nodes[node].rank, maxRanks = nodes[node].max, activeEntry = { entryID = node } }
+      end,
+      GetEntryInfo = function(_, entry)
+        return { definitionID = entry }
+      end,
+      GetDefinitionInfo = function(definition)
+        return { spellID = nodes[definition].spellID }
+      end,
+    }
+  else
+    G.C_ClassTalents, G.C_Traits = nil, nil
+  end
+  G.C_Timer = {
+    After = function(seconds, fn)
+      W.timers[#W.timers + 1] = { at = W.time + seconds, fn = fn }
+    end,
+    NewTicker = function(seconds, fn)
+      local ticker = { at = W.time + seconds, fn = fn, every = seconds }
+      function ticker.Cancel()
+        ticker.cancelled = true
+      end
+      W.timers[#W.timers + 1] = ticker
+      return ticker
+    end,
+  }
+  G.NineSliceUtil = {
+    ApplyLayoutByName = function(frame, layout)
+      frame.layout = layout
+    end,
+  }
+  G.PlaySound = function(id)
+    W.sounds[#W.sounds + 1] = id
+  end
+  G.SOUNDKIT = { RAID_WARNING = 8959 }
+  G.ChatFontNormal = {}
+  G.UISpecialFrames = {}
+  G.SlashCmdList = {}
+  G.HealKitCharDB = W.healKitDB
+  for _, name in ipairs({ "LightwellDB", "LightwellHud", "LightwellReportWindow", "LightwellOptions",
+    "SLASH_LIGHTWELL1", "SLASH_LIGHTWELL2" }) do
+    G[name] = nil
+  end
+end
+
+-- Driving the client ----------------------------------------------------------------------------
+
+-- A fresh world and client. setup(world) edits the world before the client is installed.
+function Harness.Reset(setup)
+  W = freshWorld()
+  for _, id in ipairs(Harness.LEVEL_13) do
+    W.known[id] = true
+  end
+  if setup ~= nil then
+    setup(W)
+  end
+  install()
+  return W
+end
+
+-- Loads every file the TOC lists, as the client would, with the addon's name and a shared table.
+function Harness.Load()
+  local toc = assert(io.open(ADDON .. "/" .. ADDON .. ".toc", "rb")):read("*a")
+  local ns = {}
+  for line in toc:gmatch("[^\r\n]+") do
+    if not line:match("^#") and line:match("%.lua$") then
+      local chunk = assert(loadfile(ADDON .. "/" .. line))
+      chunk(ADDON, ns)
+    end
+  end
+  Harness.ns = ns
+  return ns
+end
+
+-- Fires an event at every frame registered for it (a unit event only for its units).
+function Harness.Fire(event, ...)
+  local first = ...
+  for _, frame in ipairs(W.frames) do
+    if frame.events[event] and frame.scripts.OnEvent ~= nil then
+      local units = frame.unitEvents[event]
+      local wanted = units == nil
+      for _, u in ipairs(units or {}) do
+        wanted = wanted or u == first
+      end
+      if wanted then
+        frame.scripts.OnEvent(frame, event, ...)
+      end
+    end
+  end
+end
+
+-- Moves the clock and runs every timer that falls due, in order.
+function Harness.Advance(seconds)
+  local target = W.time + seconds
+  while true do
+    local due, dueIndex
+    for index, timer in ipairs(W.timers) do
+      if not timer.cancelled and timer.at <= target and (due == nil or timer.at < due.at) then
+        due, dueIndex = timer, index
+      end
+    end
+    if due == nil then
+      break
+    end
+    W.time = math.max(W.time, due.at)
+    if due.every ~= nil then
+      due.at = due.at + due.every
+    else
+      table.remove(W.timers, dueIndex)
+    end
+    due.fn(due)
+  end
+  W.time = target
+end
+
+-- Runs the coalesced redraw.
+function Harness.Flush()
+  Harness.Advance(0.11)
+end
+
+-- Loads the addon and logs in.
+function Harness.Login(setup)
+  Harness.Reset(setup)
+  Harness.Load()
+  Harness.Fire("PLAYER_LOGIN")
+  Harness.Fire("PLAYER_ENTERING_WORLD", true, false)
+  Harness.Flush()
+end
+
+function Harness.Printed()
+  return W.printed
+end
+
+function Harness.Sounds()
+  return W.sounds
+end
+
+-- Adds an aura to a unit and returns it. fields: name, harmful, fromPlayer, left (seconds), dispellable...
+function Harness.Aura(token, fields)
+  W.auras[token] = W.auras[token] or {}
+  local aura = { id = W.nextAura, expirationTime = 0 }
+  W.nextAura = W.nextAura + 1
+  for key, value in pairs(fields) do
+    aura[key] = value
+  end
+  if fields.left ~= nil then
+    aura.expirationTime = W.time + fields.left
+    aura.duration = fields.duration or fields.left
+  end
+  table.insert(W.auras[token], aura)
+  return aura
+end
+
+function Harness.ClearAuras(token)
+  W.auras[token] = nil
+end
+
+-- A party of the player and members: each { token, name, extra }.
+function Harness.Party(members)
+  W.group = true
+  for _, member in ipairs(members) do
+    W.units[member[1]] = unit(member[2], member[3])
+  end
+end
+
+-- The text of each visible HUD row, top to bottom.
+function Harness.HudLines()
+  local hud = rawget(_G, "LightwellHud")
+  local lines = {}
+  if hud == nil or not hud:IsVisible() then
+    return lines
+  end
+  for _, child in ipairs(hud.children) do
+    if child.kind == "Frame" and child:IsShown() then
+      for _, region in ipairs(child.children) do
+        if region.kind == "FontString" then
+          lines[#lines + 1] = region.text
+        end
+      end
+    end
+  end
+  return lines
+end
+
+-- The visible HUD row whose text contains needle, or nil.
+function Harness.HudRow(needle)
+  local hud = rawget(_G, "LightwellHud")
+  for _, child in ipairs(hud and hud.children or {}) do
+    if child.kind == "Frame" and child:IsShown() and child.text and child.text.text
+      and child.text.text:find(needle, 1, true) then
+      return child
+    end
+  end
+  return nil
+end
+
+function Harness.Frames()
+  return W.frames
+end
+
+-- Runs a chat line through the slash command it names.
+function Harness.Slash(line)
+  local command, rest = line:match("^(/%S+)%s*(.*)$")
+  for key, handler in pairs(SlashCmdList) do
+    local index = 1
+    while rawget(_G, "SLASH_" .. key .. index) ~= nil do
+      if rawget(_G, "SLASH_" .. key .. index) == command then
+        return handler(rest)
+      end
+      index = index + 1
+    end
+  end
+  error("no slash command " .. tostring(command))
+end
+
+return Harness

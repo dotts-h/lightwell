@@ -1,0 +1,422 @@
+local _, ns = ...
+
+-- The API boundary. Every WoW query Lightwell makes goes through here. Forever can answer any of
+-- them with a secret value, a missing API or an error; each read turns that into a plain value or
+-- nil, and the aura reads into a status ("plain", "none" or "secret"), so no feature ever compares
+-- a secret or mistakes an unreadable aura for a missing one.
+local Read = {}
+ns.Read = Read
+
+-- How each kind of read answered this session, for the report: paths[kind][status] = count.
+Read.paths = {}
+
+local function note(kind, status)
+  local bucket = Read.paths[kind]
+  if bucket == nil then
+    bucket = {}
+    Read.paths[kind] = bucket
+  end
+  bucket[status] = (bucket[status] or 0) + 1
+end
+Read.Note = note
+
+local function isSecret(value)
+  if issecretvalue == nil then
+    return false
+  end
+  local ok, answer = pcall(issecretvalue, value)
+  return not ok or answer == true
+end
+Read.IsSecret = isSecret
+
+local function plain(value, kind)
+  if isSecret(value) or type(value) ~= kind then
+    return nil
+  end
+  return value
+end
+Read.Plain = plain
+
+-- value when it is a function the client provides, else nil.
+local function api(value)
+  return type(value) == "function" and value or nil
+end
+
+-- fn's first result when it is plain and of kind; else nil and why ("missing", "error" or "secret").
+local function call(kind, fn, ...)
+  if fn == nil then
+    return nil, "missing"
+  end
+  local ok, value = pcall(fn, ...)
+  if not ok then
+    return nil, "error"
+  end
+  if isSecret(value) then
+    return nil, "secret"
+  end
+  if type(value) ~= kind then
+    return nil, "none"
+  end
+  return value, "plain"
+end
+
+function Read.Class()
+  if UnitClass == nil then
+    return nil
+  end
+  local ok, _, token = pcall(UnitClass, "player")
+  if not ok then
+    return nil
+  end
+  return plain(token, "string")
+end
+
+function Read.InCombat()
+  local fn = InCombatLockdown
+  if fn == nil then
+    return false
+  end
+  local ok, value = pcall(fn)
+  if not ok or isSecret(value) or type(value) ~= "boolean" then
+    return nil
+  end
+  return value
+end
+
+function Read.AddOnLoaded(name)
+  local value = call("boolean", api(C_AddOns and C_AddOns.IsAddOnLoaded), name)
+  return value == true
+end
+
+-- { name, spellID, iconID } for a spell name or ID, or nil.
+function Read.SpellInfo(spell)
+  local info = call("table", api(C_Spell and C_Spell.GetSpellInfo), spell)
+  if info == nil then
+    return nil
+  end
+  local spellID = plain(info.spellID, "number")
+  local name = plain(info.name, "string")
+  if spellID == nil or name == nil then
+    return nil
+  end
+  return { name = name, spellID = spellID, iconID = plain(info.iconID, "number") }
+end
+
+function Read.SpellTexture(spellID)
+  local texture = call("number", api(C_Spell and C_Spell.GetSpellTexture), spellID)
+  return texture
+end
+
+-- true, false, or nil when the client keeps the answer secret.
+function Read.Known(spellID)
+  local fn = api(C_SpellBook and C_SpellBook.IsSpellKnown) or IsPlayerSpell
+  local value, status = call("boolean", fn, spellID)
+  if status == "secret" or status == "error" or status == "missing" then
+    return nil
+  end
+  return value == true
+end
+
+-- "plain" and the aura, "none", or "secret" (also for a missing API or an error).
+function Read.Aura(unit, name, filter)
+  local aura, status = call("table", api(C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName), unit, name, filter)
+  note("aura", status == "none" and "plain" or status)
+  if status == "plain" then
+    return "plain", aura
+  end
+  if status == "none" then
+    return "none"
+  end
+  return "secret"
+end
+
+-- The first harmful aura the player can dispel on unit ("HARMFUL|RAID"), as Read.Aura answers.
+function Read.Dispellable(unit)
+  local aura, status = call("table", api(C_UnitAuras and C_UnitAuras.GetAuraDataByIndex), unit, 1, "HARMFUL|RAID")
+  note("dispel", status == "none" and "plain" or status)
+  if status == "plain" then
+    return "plain", aura
+  end
+  if status == "none" then
+    return "none"
+  end
+  return "secret"
+end
+
+-- Seconds left on a plain aura, math.huge when it never ends, nil when secret.
+function Read.AuraLeft(aura, now)
+  local expires = plain(aura.expirationTime, "number")
+  if expires == nil then
+    return nil
+  end
+  if expires == 0 then
+    return math.huge
+  end
+  return math.max(0, expires - now)
+end
+
+function Read.AuraName(aura)
+  return plain(aura.name, "string")
+end
+
+-- The aura's duration object for a Cooldown widget, or nil. It may hold secrets; only widgets read it.
+function Read.AuraDuration(unit, aura)
+  local fn = api(C_UnitAuras and C_UnitAuras.GetAuraDuration)
+  if fn == nil or isSecret(aura.auraInstanceID) then
+    return nil
+  end
+  local ok, duration = pcall(fn, unit, aura.auraInstanceID)
+  return ok and duration or nil
+end
+
+-- { start, duration } of a spell's cooldown when plain, else nil and the status. A GCD reads as ready.
+function Read.Cooldown(spellID)
+  local info, status = call("table", api(C_Spell and C_Spell.GetSpellCooldown), spellID)
+  if info == nil then
+    note("cooldown", status)
+    return nil, status
+  end
+  local start, duration = plain(info.startTime, "number"), plain(info.duration, "number")
+  local onGCD = info.isOnGCD
+  if start == nil or duration == nil or isSecret(onGCD) then
+    note("cooldown", "secret")
+    return nil, "secret"
+  end
+  note("cooldown", "plain")
+  if onGCD == true then
+    return { start = 0, duration = 0 }, "plain"
+  end
+  return { start = start, duration = duration }, "plain"
+end
+
+-- The spell's cooldown duration object for a Cooldown widget, or nil.
+function Read.CooldownObject(spellID)
+  local fn = api(C_Spell and C_Spell.GetSpellCooldownDuration)
+  if fn == nil then
+    return nil
+  end
+  local ok, duration = pcall(fn, spellID)
+  return ok and duration or nil
+end
+
+-- The spell's base cooldown in seconds, or nil.
+function Read.BaseCooldown(spellID)
+  local ms = call("number", GetSpellBaseCooldown, spellID)
+  if ms == nil or ms <= 0 then
+    return nil
+  end
+  return ms / 1000
+end
+
+-- The mana cost of a spell when plain, else nil.
+function Read.ManaCost(spellID)
+  local costs = call("table", api(C_Spell and C_Spell.GetSpellPowerCost), spellID)
+  if costs == nil then
+    return nil
+  end
+  for _, cost in ipairs(costs) do
+    if not isSecret(cost) and type(cost) == "table" and plain(cost.type, "number") == 0 then
+      return plain(cost.cost, "number")
+    end
+  end
+  return nil
+end
+
+-- Current and max mana, and the path that answered ("power", "percent"), or nil.
+function Read.Mana()
+  local max = call("number", UnitPowerMax, "player", 0)
+  local value = call("number", UnitPower, "player", 0)
+  if value ~= nil and max ~= nil and max > 0 then
+    note("mana", "power")
+    return value, max, "power"
+  end
+  local percent = call("number", UnitPowerPercent, "player", 0, false, CurveConstants and CurveConstants.ScaleTo100)
+  if percent ~= nil and max ~= nil and max > 0 then
+    note("mana", "percent")
+    return max * percent / 100, max, "percent"
+  end
+  note("mana", "secret")
+  return nil, max, nil
+end
+
+-- Base (not casting) and casting mana regen per second, each plain or nil.
+function Read.ManaRegen()
+  if GetManaRegen == nil then
+    return nil, nil
+  end
+  local ok, base, casting = pcall(GetManaRegen)
+  if not ok then
+    return nil, nil
+  end
+  return plain(base, "number"), plain(casting, "number")
+end
+
+function Read.SpellCrit()
+  return (call("number", GetSpellCritChance, 2))
+end
+
+function Read.UnitName(unit)
+  return (call("string", UnitName, unit))
+end
+
+function Read.UnitExists(unit)
+  return call("boolean", UnitExists, unit) == true
+end
+
+function Read.CanAssist(unit)
+  return call("boolean", UnitCanAssist, "player", unit) == true
+end
+
+function Read.CanAttack(unit)
+  return call("boolean", UnitCanAttack, "player", unit) == true
+end
+
+-- A group member worth checking: connected and alive. A secret answer counts as no.
+function Read.Eligible(unit)
+  local connected = call("boolean", UnitIsConnected, unit)
+  local dead = call("boolean", UnitIsDeadOrGhost, unit)
+  return connected == true and dead == false
+end
+
+function Read.Role(unit)
+  return (call("string", UnitGroupRolesAssigned, unit))
+end
+
+function Read.MainTank(unit)
+  return call("boolean", GetPartyAssignment, "MAINTANK", unit) == true
+end
+
+function Read.IsUnit(a, b)
+  return call("boolean", UnitIsUnit, a, b) == true
+end
+
+function Read.InRaid()
+  return call("boolean", IsInRaid) == true
+end
+
+function Read.InGroup()
+  return call("boolean", IsInGroup) == true
+end
+
+function Read.GroupSize()
+  return call("number", GetNumGroupMembers) or 0
+end
+
+-- The instance type ("party", "raid", ...) when inside one, else nil.
+function Read.Instance()
+  if IsInInstance == nil then
+    return nil
+  end
+  local ok, inside, kind = pcall(IsInInstance)
+  if not ok or plain(inside, "boolean") ~= true then
+    return nil
+  end
+  return plain(kind, "string")
+end
+
+function Read.ItemCount(itemID)
+  return call("number", api(C_Item and C_Item.GetItemCount), itemID) or 0
+end
+
+-- The name of an item's use spell (the buff a flask or elixir gives), or nil.
+function Read.ItemSpell(itemID)
+  return (call("string", api(C_Item and C_Item.GetItemSpell), itemID))
+end
+
+-- Seconds left on an item's cooldown (0 when ready), or nil.
+function Read.ItemCooldown(itemID, now)
+  local fn = api(C_Container and C_Container.GetItemCooldown)
+  if fn == nil then
+    return nil
+  end
+  local ok, start, duration = pcall(fn, itemID)
+  start, duration = ok and plain(start, "number"), ok and plain(duration, "number")
+  if not start or not duration then
+    return nil
+  end
+  if duration <= 1.5 then
+    return 0
+  end
+  return math.max(0, start + duration - now)
+end
+
+-- true when the main hand has a temporary enchant (an oil or a stone), false, or nil.
+function Read.MainHandEnchant()
+  if GetWeaponEnchantInfo == nil then
+    return nil
+  end
+  local ok, has = pcall(GetWeaponEnchantInfo)
+  if not ok then
+    return nil
+  end
+  local value = plain(has, "boolean")
+  return value
+end
+
+-- The first non-zero percent in a spell's tooltip text after one of the words, or nil (no tooltip, a
+-- secret line, a 0 % placeholder, or no match). A 0 % is a placeholder, never a value.
+function Read.TooltipPercent(spellID, words)
+  local tip = call("table", api(C_TooltipInfo and C_TooltipInfo.GetSpellByID), spellID)
+  if tip == nil or isSecret(tip.lines) or type(tip.lines) ~= "table" then
+    return nil
+  end
+  for _, line in ipairs(tip.lines) do
+    local text = not isSecret(line) and type(line) == "table" and plain(line.leftText, "string")
+    if text then
+      local lower = text:lower()
+      for _, word in ipairs(words) do
+        local at = lower:find(word, 1, true)
+        if at ~= nil then
+          local percent = tonumber(lower:sub(at):match("(%d+%.?%d*)%%"))
+          if percent ~= nil and percent > 0 then
+            return percent
+          end
+        end
+      end
+    end
+  end
+  return nil
+end
+
+-- Talent ranks by spell name, read from the active talent config, and the path ("traits" or why not).
+function Read.TalentRanks()
+  local ranks = {}
+  if api(C_ClassTalents and C_ClassTalents.GetActiveConfigID) == nil or api(C_Traits and C_Traits.GetConfigInfo) == nil
+    or api(C_Traits and C_Traits.GetTreeNodes) == nil or api(C_Traits and C_Traits.GetNodeInfo) == nil
+    or api(C_Traits and C_Traits.GetEntryInfo) == nil or api(C_Traits and C_Traits.GetDefinitionInfo) == nil then
+    return ranks, "missing"
+  end
+  local ok, err = pcall(function()
+    local config = call("number", C_ClassTalents.GetActiveConfigID)
+    local info = config and call("table", C_Traits.GetConfigInfo, config)
+    local trees = info and plain(info.treeIDs, "table")
+    if trees == nil then
+      error("no config")
+    end
+    for _, tree in ipairs(trees) do
+      for _, node in ipairs(call("table", C_Traits.GetTreeNodes, tree) or {}) do
+        local nodeInfo = call("table", C_Traits.GetNodeInfo, config, node)
+        local entry = nodeInfo and plain(nodeInfo.activeEntry, "table")
+        local entryID = entry and plain(entry.entryID, "number")
+        local entryInfo = entryID and call("table", C_Traits.GetEntryInfo, config, entryID)
+        local definitionID = entryInfo and plain(entryInfo.definitionID, "number")
+        local definition = definitionID and call("table", C_Traits.GetDefinitionInfo, definitionID)
+        local spellID = definition and plain(definition.spellID, "number")
+        local spell = spellID and Read.SpellInfo(spellID)
+        local rank, max = plain(nodeInfo and nodeInfo.currentRank, "number"), plain(nodeInfo and nodeInfo.maxRanks, "number")
+        if spell ~= nil and rank ~= nil then
+          ranks[spell.name] = { rank = rank, maxRank = max }
+        end
+      end
+    end
+  end)
+  if not ok then
+    return {}, tostring(err):find("no config", 1, true) and "unreadable" or "error"
+  end
+  return ranks, "traits"
+end
+
+-- A global table the client or another addon owns, when it is a plain table.
+function Read.GlobalTable(name)
+  return plain(_G[name], "table")
+end
