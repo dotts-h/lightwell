@@ -186,10 +186,6 @@ function Core.Settings()
   return settings
 end
 
-function Core.InCombat()
-  return combat
-end
-
 function Core.Handle(event, ...)
   if Core.DETECT_EVENTS[event] then
     Core.Detect()

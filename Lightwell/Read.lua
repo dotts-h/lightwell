@@ -18,7 +18,6 @@ local function note(kind, status)
   end
   bucket[status] = (bucket[status] or 0) + 1
 end
-Read.Note = note
 
 local function isSecret(value)
   if issecretvalue == nil then
@@ -153,10 +152,6 @@ function Read.AuraLeft(aura, now)
     return math.huge
   end
   return math.max(0, expires - now)
-end
-
-function Read.AuraName(aura)
-  return plain(aura.name, "string")
 end
 
 -- The aura's duration object for a Cooldown widget, or nil. It may hold secrets; only widgets read it.
