@@ -129,8 +129,8 @@ function Read.Aura(unit, name, filter)
   return "secret"
 end
 
--- Whether a plain "no such aura" can be believed: the client's own C_Secrets answer, else only out of combat
--- (Huntledge's Read.aurasOpen: while auras are secret, a lookup by name answers nil for an aura that is up).
+-- Whether the client says auras are readable: true, false, or nil when it gives no plain answer. While they
+-- are not, a lookup by name answers nil for an aura that is up (Huntledge's Read.aurasOpen).
 function Read.AurasOpen()
   local secrets = C_Secrets
   local fn = type(secrets) == "table" and api(secrets.ShouldAurasBeSecret) or nil
@@ -140,7 +140,12 @@ function Read.AurasOpen()
       return not hidden
     end
   end
-  return Read.InCombat() == false
+  return nil
+end
+
+-- One aura on unit by its instance ID, when the client hands a plain table; else nil.
+function Read.AuraByInstance(unit, instance)
+  return (call("table", api(C_UnitAuras and C_UnitAuras.GetAuraDataByAuraInstanceID), unit, instance))
 end
 
 -- Every aura on unit by index, as the client hands them: the plain tables, and "plain" or "secret" (some entry,

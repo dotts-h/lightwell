@@ -493,6 +493,10 @@ local function auraCopy(aura, unitToken)
   if aura.secretTime then
     copy.expirationTime = Harness.Secret(aura.expirationTime)
   end
+  if aura.secretFields then
+    copy.spellId, copy.name, copy.icon = Harness.Secret(aura.spellId), Harness.Secret(aura.name), Harness.Secret(aura.icon)
+    copy.expirationTime, copy.duration = Harness.Secret(aura.expirationTime), Harness.Secret(aura.duration)
+  end
   copy.unit = unitToken
   return copy
 end
@@ -732,6 +736,18 @@ local function install()
           if found == index then
             return auraCopy(aura, token)
           end
+        end
+      end
+      return nil
+    end,
+    GetAuraDataByAuraInstanceID = function(token, id)
+      local list = W.auras[token]
+      if list == "secret" then
+        return Harness.Secret({})
+      end
+      for _, aura in ipairs(list or {}) do
+        if aura.id == id then
+          return auraCopy(aura, token)
         end
       end
       return nil

@@ -251,3 +251,80 @@ describe("the seal in the text panel and the report", function()
     assert.matches("Your buffs at the last seal read: Seal of Righteousness 20154", text, 1, true)
   end)
 end)
+
+describe("seal review fixes (Fable)", function()
+  local ADDED = { addedAuras = { { name = "Seal of the Crusader", spellId = 21082, auraInstanceID = 77, expirationTime = 1030,
+    duration = 30 } } }
+
+  it("drops a payload 'none' to unknown when a later payload hides an add", function()
+    login(function(world)
+      world.auras.player = "secret"
+    end)
+    combat()
+    auraEvent(ADDED)
+    auraEvent({ removedAuraInstanceIDs = { 77 } })
+    assert.are.equal("none", current().state)
+    auraEvent({ addedAuras = { Harness.Secret({}) } })
+    assert.are.equal("unknown", current().state)
+    assert.is_false(seal().missing)
+  end)
+
+  it("does not believe a list without a seal while the client says auras are secret", function()
+    login(function(world)
+      world.aurasSecret = true
+    end)
+    put({ name = "Devotion Aura", spellId = 465 })
+    combat()
+    auraEvent()
+    assert.are.equal("unknown", current().state)
+    assert.is_false(seal().missing)
+  end)
+
+  it("gives a payload seal with a secret expiry a fresh 30 s that survives the next redraw", function()
+    login(function(world)
+      world.auras.player = "secret"
+    end)
+    combat()
+    auraEvent({ addedAuras = { { name = "Seal of Righteousness", spellId = 20154, auraInstanceID = 78,
+      expirationTime = Harness.Secret(0) } } })
+    Harness.Advance(1)
+    assert.are.equal("on", current().state)
+    assert.is_true(seal().lit)
+    assert.are.equal(30, seal().cooldown.duration.length)
+  end)
+
+  it("lets a kept seal go when its own timer ends, without another aura event", function()
+    login()
+    put({ name = "Seal of Righteousness", spellId = 20154, left = 30 })
+    auraEvent()
+    combat()
+    Harness.World().auras.player = "secret"
+    auraEvent()
+    assert.is_true(current().kept)
+    Harness.Advance(31)
+    assert.are.equal("unknown", current().state)
+    assert.is_false(seal().missing)
+  end)
+
+  it("keeps the seal a lookup by name found even when its fields are secret", function()
+    login()
+    put({ name = "Seal of Righteousness", spellId = 20154, left = 30, secretFields = true })
+    auraEvent()
+    assert.are.equal("on", current().state)
+    assert.are.equal("name", current().via)
+    assert.are.equal("sealRighteousness", current().key)
+  end)
+
+  it("restarts the 30 s when the held seal is re-cast (an update, not an add)", function()
+    login(function(world)
+      world.auras.player = "secret"
+    end)
+    combat()
+    auraEvent(ADDED)
+    Harness.Advance(20)
+    auraEvent({ updatedAuraInstanceIDs = { 77 } })
+    assert.are.equal("on", current().state)
+    assert.is_true(math.abs(Harness.ns.Seal.Left(Harness.World().time) - 30) < 0.2)
+  end)
+end)
+

@@ -46,14 +46,25 @@ local function matchKey(aura)
   return nil, name:sub(1, #Seal.PREFIX) == Seal.PREFIX
 end
 
--- A matched aura as the seal record, or nil when the aura is not a seal.
-local function record(aura, via)
-  local key, isSeal = matchKey(aura)
-  if not isSeal then
+-- A seal's timer that ends within this many seconds counts as ended (the expiry event can land just before it).
+local ENDING = 0.2
+
+-- A matched aura as the seal record, or nil when the aura is not a seal. key: the seal a lookup by name
+-- already proved, used when the aura's own fields are not plain. fresh: the aura was just applied (a payload
+-- add), so a secret expiry is taken as now plus the seal's length.
+local function record(aura, via, now, key, fresh)
+  local matched, isSeal = matchKey(aura)
+  if not isSeal and key == nil then
     return nil
   end
+  key = matched or key
   local expires = Read.Plain(aura.expirationTime, "number")
   local length = Read.Plain(aura.duration, "number")
+  length = length ~= nil and length > 0 and length or Seal.LENGTH
+  expires = expires ~= nil and expires > 0 and expires or nil
+  if expires == nil and fresh then
+    expires = now + length
+  end
   return {
     state = "on",
     key = key,
@@ -62,89 +73,144 @@ local function record(aura, via)
     spellID = Read.Plain(aura.spellId, "number"),
     icon = Read.Plain(aura.icon, "number"),
     instance = Read.Plain(aura.auraInstanceID, "number"),
-    expires = expires ~= nil and expires > 0 and expires or nil,
-    length = length ~= nil and length > 0 and length or Seal.LENGTH,
+    expires = expires,
+    length = length,
     duration = Read.AuraDuration("player", aura),
   }
 end
 
+-- Whether a buff list with no seal in it can be believed. The client's own answer decides when it gives
+-- one; without it, out of combat, or when other buffs read plainly.
+local function believable(status, count)
+  if status ~= "plain" then
+    return false
+  end
+  local open = Read.AurasOpen()
+  if open ~= nil then
+    return open
+  end
+  return Read.InCombat() == false or count > 0
+end
+
 -- The scan: the seal found, and whether the list could be believed when none was.
-local function scan()
+local function scan(now)
   local list, status = Read.Auras("player", "HELPFUL")
-  local readable = status == "plain"
   lastSeen = {}
   for _, aura in ipairs(list) do
     local id, name = Read.Plain(aura.spellId, "number"), Read.Plain(aura.name, "string")
     if id == nil and name == nil then
-      readable = false
+      status = "secret"
     else
       lastSeen[#lastSeen + 1] = string.format("%s %s", name or "?", tostring(id or "?"))
     end
-    local found = record(aura, "scan")
+    local found = record(aura, "scan", now)
     if found ~= nil then
       return found
     end
   end
-  return nil, readable and (#list > 0 or Read.AurasOpen())
+  return nil, believable(status, #list)
 end
 
-local function byName(snapshot)
+local function byName(snapshot, now)
   for _, key in ipairs(Spells.KnownWith(snapshot, "seal")) do
     local status, aura = Read.Aura("player", Spells.Name(key), "HELPFUL")
     if status == "plain" then
-      local found = record(aura, "name")
-      if found ~= nil then
-        found.key = found.key or key
-        return found
-      end
+      return record(aura, "name", now, key)
     end
   end
   return nil
 end
 
--- UNIT_AURA's payload: a plain added seal, or the plain removal of the seal we hold.
-local function payload(info)
-  if Read.IsSecret(info) or type(info) ~= "table" then
+local function plainList(value)
+  if Read.IsSecret(value) or type(value) ~= "table" then
     return nil
   end
-  local added = info.addedAuras
-  if not Read.IsSecret(added) and type(added) == "table" then
-    for _, aura in ipairs(added) do
-      if not Read.IsSecret(aura) and type(aura) == "table" then
-        local found = record(aura, "payload")
-        if found ~= nil then
-          return found
-        end
-      end
+  return value
+end
+
+local function holds(list)
+  for _, id in ipairs(list or {}) do
+    if not Read.IsSecret(id) and id == current.instance then
+      return true
     end
   end
-  local removed = info.removedAuraInstanceIDs
-  if current.state == "on" and current.instance ~= nil and not Read.IsSecret(removed) and type(removed) == "table" then
-    for _, id in ipairs(removed) do
-      if not Read.IsSecret(id) and id == current.instance then
-        return { state = "none", via = "payload" }
+  return false
+end
+
+-- UNIT_AURA's payload: a plain added seal, the plain removal of the seal held, or a re-cast of it (an update).
+-- The second return says the payload hid something that could have been a seal, so a "none" taken from an
+-- earlier payload can no longer be believed.
+local function payload(info, now)
+  if Read.IsSecret(info) then
+    return nil, true
+  end
+  if type(info) ~= "table" then
+    return nil, false
+  end
+  local hidden = Read.IsSecret(info.isFullUpdate) or info.isFullUpdate == true or Read.IsSecret(info.addedAuras)
+  for _, aura in ipairs(plainList(info.addedAuras) or {}) do
+    if Read.IsSecret(aura) or type(aura) ~= "table" then
+      hidden = true
+    else
+      local found = record(aura, "payload", now, nil, true)
+      if found ~= nil then
+        return found, false
       end
+      hidden = hidden or (Read.Plain(aura.spellId, "number") == nil and Read.Plain(aura.name, "string") == nil)
     end
   end
-  return nil
+  if current.state == "on" and current.instance ~= nil then
+    if holds(plainList(info.removedAuraInstanceIDs)) then
+      return { state = "none", via = "payload" }, false
+    end
+    if holds(plainList(info.updatedAuraInstanceIDs)) then
+      local aura = Read.AuraByInstance("player", current.instance)
+      local found = aura ~= nil and record(aura, "payload", now, current.key, true) or nil
+      if found == nil then
+        found = current
+        found.expires, found.via = now + found.length, "payload"
+      end
+      return found, false
+    end
+  end
+  return nil, hidden
+end
+
+-- Asks for a redraw just after the seal's own timer ends, so a seal held through hidden reads is let go.
+local function wakeAt(now)
+  if current.state ~= "on" or current.expires == nil or current.wake == current.expires then
+    return
+  end
+  current.wake = current.expires
+  C_Timer.After(math.max(0, current.expires - now) + ENDING, function()
+    ns.Core.Redraw()
+  end)
 end
 
 -- Re-reads the seal. info: UNIT_AURA's payload for the player, when there is one.
 function Seal.Refresh(ctx, info)
-  local found, readable = scan()
-  found = found or byName(ctx.snapshot) or payload(info)
+  local found, readable = scan(ctx.now)
+  local hidden = false
+  if found == nil then
+    found = byName(ctx.snapshot, ctx.now)
+  end
+  if found == nil then
+    found, hidden = payload(info, ctx.now)
+  end
   if found ~= nil then
     current = found
+    current.kept = nil
   elseif readable then
     current = { state = "none", via = "scan" }
-  elseif current.state == "on" and current.expires ~= nil and ctx.now < current.expires then
+  elseif current.state == "on" and current.expires ~= nil and ctx.now < current.expires - ENDING then
     current.kept = true
-  elseif current.state == "none" and current.via == "payload" then
+  elseif current.state == "none" and current.via == "payload" and not hidden then
     return current
   else
     local last = current
     current = { state = "unknown", via = "none", key = last.key, icon = last.icon, name = last.name }
   end
+  wakeAt(ctx.now)
   return current
 end
 
