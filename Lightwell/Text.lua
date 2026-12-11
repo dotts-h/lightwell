@@ -168,12 +168,14 @@ Text.HIDDEN_WHY = {
   inactive = "shown only while active",
   idle = "nothing to track now",
   mouse = "a frame took the mouse, so it stays hidden",
+  broken = "a client call failed (see below)",
 }
 Text.ICON_TRACKER = "%s: %s"
 Text.TRACKER_NAMES = { mana = "Mana tracker", consumables = "Consumables tracker" }
 Text.MANA_SHORT = "%d%%"
 Text.ICONS_ELSEWHERE = "Learned, shown only in the other layout: %s"
 Text.ICONS_MOUSE = "Mouse: %d HUD frames checked, %d take the mouse"
+Text.ICONS_BROKEN = "Hidden after a client error: %s (%s)"
 Text.ICONS_MOUSE_HIDDEN = "Hidden because a frame took the mouse: %s"
 Text.ICONS_GLOW = "Glow: %s"
 Text.GLOW_STATES = {

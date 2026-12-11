@@ -47,18 +47,18 @@ ns.Features.Register({
   end,
   icons = function(ctx, state)
     local status, unit, aura = Group.FindAura(Spells.Name("oath"), "HELPFUL|PLAYER")
-    local tankUnit, tankName = Group.Tank(ctx.settings, state.lastHolder)
+    local tankUnit = Group.Tank(ctx.settings, state.lastHolder)
     if status == "secret" or (status == "none" and tankUnit ~= nil and Read.Visible(tankUnit) ~= true) then
       return { oath = { lit = "unknown", text = Text.UNKNOWN_NAME } }
     end
     if status == "none" then
-      return { oath = { lit = false, glow = tankName ~= nil or nil } }
+      return { oath = { lit = false, glow = tankUnit ~= nil or nil } }
     end
     state.lastHolder = Read.UnitName(unit) or state.lastHolder
     local left = Read.AuraLeft(aura, ctx.now)
     local low = left ~= nil and left < ctx.settings.oathWarnMinutes * 60
     local offTank = tankUnit ~= nil and unit ~= tankUnit
-    return { oath = { lit = true, text = Text.Time(left), tone = low and "warn" or nil, missing = (low or offTank) or nil } }
+    return { oath = { lit = true, text = Text.Time(left), tone = low and "warn" or nil, glow = offTank or nil, missing = low or nil } }
   end,
   lines = function(ctx, state)
     local _, tankName, source = Group.Tank(ctx.settings, state.lastHolder)

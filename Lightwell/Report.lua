@@ -57,7 +57,8 @@ local function layoutLines(add, snapshot)
       end
       add(string.format(Text.ICON_SHOWN, name, spell and tostring(spell.id) or Text.NONE, detail))
     else
-      local why = widget ~= nil and widget.unsafe and "mouse" or Layout.Hidden(key, snapshot, Icons.Patch(key))
+      local why = Icons.Broken(key) and "broken" or (widget ~= nil and widget.unsafe and "mouse")
+        or Layout.Hidden(key, snapshot, Icons.Patch(key))
       add(string.format(Text.ICON_HIDDEN, name, Text.HIDDEN_WHY[why or "idle"]))
     end
   end

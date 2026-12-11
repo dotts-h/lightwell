@@ -47,6 +47,7 @@ local last
 local ticker
 local mouse = { checked = 0, taken = 0, hidden = {} }
 local glowState = "unused"
+local broken = {}
 local ranges = {}
 
 local function newCooldown(parent)
@@ -379,9 +380,18 @@ local function draw()
   local visible = Layout.Visible(last.layout, last.snapshot, last.patches)
   local seen = {}
   local row, flank = Icons.GROUPS.row, Icons.GROUPS.flank
+  -- One icon's failing client call hides that icon for the session; the rest still draw.
   local function put(key, size, x, y)
-    local widget = paint(key, last.snapshot, last.patches[key] or {})
-    if widget ~= nil then
+    if broken[key] ~= nil then
+      return
+    end
+    local ok, widget = pcall(paint, key, last.snapshot, last.patches[key] or {})
+    if not ok then
+      broken[key] = tostring(widget)
+      if widgets[key] ~= nil then
+        pcall(hide, widgets[key])
+      end
+    elseif widget ~= nil then
       place(widget, size, x, y)
       seen[key] = true
     end
@@ -403,7 +413,7 @@ local function draw()
   end
   for key, widget in pairs(widgets) do
     if not seen[key] then
-      hide(widget)
+      pcall(hide, widget)
     end
   end
   Icons.shown = seen
@@ -462,6 +472,11 @@ function Icons.Widget(key)
   return widgets[key]
 end
 
+-- The error that hid a key's icon for the session, or nil.
+function Icons.Broken(key)
+  return broken[key]
+end
+
 -- The patch the last paint used for a key, or nil.
 function Icons.Patch(key)
   return last ~= nil and last.patches[key] or nil
@@ -473,6 +488,9 @@ function Icons.Lines()
     string.format(Text.ICONS_MOUSE, mouse.checked, mouse.taken),
     string.format(Text.ICONS_GLOW, Text.GLOW_STATES[glowState]),
   }
+  for key, err in pairs(broken) do
+    lines[#lines + 1] = string.format(Text.ICONS_BROKEN, key, err)
+  end
   if #mouse.hidden > 0 then
     lines[#lines + 1] = string.format(Text.ICONS_MOUSE_HIDDEN, table.concat(mouse.hidden, ", "))
   end

@@ -66,10 +66,11 @@ The saved offset moves F (`/lw move <x> <y>`, default 0, -100). The v1 text pane
 ### Holy
 
 - **row (healing):** Holy Shock, Holy Light, Flash of Light, Divine Favor, Lay on Hands, Purify (replaced by Cleanse), Judgement.
-- **left, column 1 (who):** Oath of Light, Light's Vigil.
-- **left, column 2 (seals):** Seal of Wisdom, Seal of Light, Seal of Righteousness, Seal of the Crusader.
-- **left, column 3 (auras and Blessings):** the auras as in Protection, then the four Blessings.
-- **right (defence and resources):** Divine Shield, Divine Protection, Blessing of Protection, Hammer of Justice, mana tracker, consumables tracker.
+- **left, column 1 (seals):** Seal of Wisdom, Seal of Light, Seal of Righteousness, Seal of the Crusader.
+- **left, column 2 (auras):** the auras as in Protection.
+- **left, column 3 (Blessings):** the four Blessings.
+- **right, column 1 (who):** Oath of Light, Light's Vigil.
+- **right, column 2 (defence and resources):** Divine Shield, Divine Protection, Blessing of Protection, Hammer of Justice, mana tracker, consumables tracker.
 
 ### Which layout
 
@@ -123,7 +124,7 @@ Glow is the native proc loop and means "act now": procs and urgent calls only. T
 | Righteous Fury | up | not up | | Protection layout, in a group, not up | |
 | Holy Shock | | | your Light's Vigil holder exists (a free Shock) | | the holder's name, short; `?` while the own-cast timer is unreadable |
 | Holy Light, Flash of Light | | | Infusion of Light is up | | Infusion time left on Holy Light |
-| Oath of Light | on someone | on nobody | missing on the tank | under the warning time | time left |
+| Oath of Light | on someone | on nobody | on nobody while a tank is known, or on someone other than the tank | under the warning time | time left |
 | Light's Vigil | on someone | on nobody | under 8 s left | | time left |
 | Purify / Cleanse | | | someone in your group carries a debuff you can remove | | how many |
 | mana tracker (Major Mana Potion art) | shown in combat | | the forecast runs out before the fight ends | | the forecast, or the mana % |
@@ -158,7 +159,7 @@ Tints, as Moonwell's `Range.lua` and `Spells.lua` paint them:
 - `Spells.lua`. New keys with every Wowhead Forever rank ID: Holy Strike, Hammer of Justice, Righteous Fury, Consecration, Holy Shield, Swift Judgement. Seal of Righteousness and Seal of the Crusader gain their rank-1 IDs (20154, 21082).
 - `Read.lua`. `Read.TreePoints`, `Read.InRange`, `Read.Usable`.
 - `Layout.lua` (new). `ICONS`, `LAYOUTS`, `Layout.Choose`, `Layout.Visible(layout, snapshot, patches)`. Pure.
-- `Icons.lua` (new). Builds the root frame at F and one icon widget per key on first need. Paints each visible icon from base reads plus the merged patch, then places each group. Owns the 0.2 s range and usable repaint ticker while any icon shows.
+- `Icons.lua` (new). Builds the root frame at F and one icon widget per key on first need. Paints each visible icon from base reads plus the merged patch, then places each group. Owns the 0.2 s range, usable and mana repaint ticker while any icon shows. A client call that throws while painting one icon hides that icon for the session and the report names the key and error, so one missing API never blanks the HUD.
 - `Features.lua`. A feature may add `icons(ctx, state) -> { [key] = Patch }`. `Features.Patches(ctx, snapshot, settings)` merges every active feature's patches.
 - New feature files: `Seals.lua` (seal lit state) and `Fury.lua` (Righteous Fury). The existing feature files each gain an `icons` function next to `view`.
 - `Hud.lua` keeps the v1 text panel, now built and drawn only while `settings.text` is on.

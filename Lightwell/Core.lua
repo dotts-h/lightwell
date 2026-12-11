@@ -41,17 +41,17 @@ Core.DETECT_EVENTS = {
 }
 
 Core.BASE_EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
-  "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "UNIT_POWER_FREQUENT", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
+  "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
 
--- Events that change only what the icons read themselves (usable, mana): a repaint, no feature work.
-Core.ICON_EVENTS = { SPELL_UPDATE_USABLE = true, UNIT_POWER_FREQUENT = true }
+-- Events that change only what the icons read themselves: a repaint, no feature work. Mana changes are
+-- followed by the icons' own 0.2 s repaint, so UNIT_POWER_FREQUENT is not needed.
+Core.ICON_EVENTS = { SPELL_UPDATE_USABLE = true }
 
 -- Events about the player only, registered with RegisterUnitEvent.
 Core.PLAYER_EVENTS = {
   UNIT_SPELLCAST_SENT = true,
   UNIT_SPELLCAST_SUCCEEDED = true,
   UNIT_INVENTORY_CHANGED = true,
-  UNIT_POWER_FREQUENT = true,
 }
 
 local frame = CreateFrame("Frame")
@@ -164,7 +164,7 @@ function Core.Redraw()
   local patches = Features.Patches(ctx, states, Core.notes)
   local shown = ns.Icons.Render(layout.name, snapshot, patches)
   for _, state in ipairs(states) do
-    if state.active then
+    if state.active and state.feature.view ~= nil then
       local ok, list = pcall(state.feature.view, ctx, state.feature.state)
       if ok then
         for _, row in ipairs(list) do
