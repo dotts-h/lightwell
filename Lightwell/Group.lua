@@ -35,21 +35,23 @@ function Group.Set()
   return set
 end
 
--- The group unit whose name is name, or nil.
+-- The group unit whose name is name, ignoring case, and its name as the client spells it; or nil.
 function Group.Find(name)
   if name == nil then
     return nil
   end
+  local wanted = name:lower()
   for _, unit in ipairs(Group.Units()) do
-    if Read.UnitName(unit) == name then
-      return unit
+    local found = Read.UnitName(unit)
+    if found ~= nil and found:lower() == wanted then
+      return unit, found
     end
   end
   return nil
 end
 
 -- Who in the group wears the aura: "plain", unit, aura for the first member found; else "secret" when
--- any member's read was secret, else "none".
+-- any member's read was secret or a member is out of sight (the client holds no auras for them), else "none".
 function Group.FindAura(name, filter)
   local sawSecret = false
   for _, unit in ipairs(Group.Units()) do
@@ -57,7 +59,7 @@ function Group.FindAura(name, filter)
     if status == "plain" then
       return "plain", unit, aura
     end
-    sawSecret = sawSecret or status == "secret"
+    sawSecret = sawSecret or status == "secret" or Read.Visible(unit) ~= true
   end
   return sawSecret and "secret" or "none"
 end

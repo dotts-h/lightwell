@@ -174,7 +174,7 @@ describe("seal and Judgement", function()
     end)
     assert.is_not_nil(Harness.HudRow("SJ 40%"))
     Harness.Slash("/lw report")
-    local expected = "returns 40% of the seal's cost (setting 60% at max rank from the brief, scaled by rank 2/3)"
+    local expected = "returns 40% of the seal's cost (setting 60% at max rank, /lw set sanctified (default 60% at max rank from the brief), scaled by rank 2/3)"
     assert.truthy(LightwellReportWindow.edit:GetText():find(expected, 1, true))
   end)
 

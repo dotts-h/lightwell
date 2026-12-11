@@ -33,7 +33,7 @@ function Values.SanctifiedReturn(snapshot, settings)
   local pct = settings.sanctifiedMaxPct
   if spell.rank ~= nil and spell.maxRank ~= nil and spell.maxRank > 0 then
     pct = pct * spell.rank / spell.maxRank
-    return pct, string.format(Text.SOURCE_SCALED, Text.DEFAULT_SANCTIFIED, spell.rank, spell.maxRank)
+    return pct, string.format(Text.SOURCE_SCALED, settings.sanctifiedMaxPct, Text.DEFAULT_SANCTIFIED, spell.rank, spell.maxRank)
   end
   return pct, string.format(Text.SOURCE_SETTING, "sanctified", Text.DEFAULT_SANCTIFIED)
 end

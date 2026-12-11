@@ -13,7 +13,7 @@ local function blessEveryone()
   for _, token in ipairs({ "player", "party1", "party2" }) do
     Harness.Aura(token, { name = "Blessing of Kings", left = 3000 })
   end
-  Harness.Aura("player", { name = "Devotion Aura" })
+  Harness.Aura("player", { name = "Devotion Aura", fromPlayer = true })
 end
 
 describe("Cleanse helper", function()
@@ -57,7 +57,7 @@ describe("Blessings and aura", function()
     Harness.Holy(party)
     Harness.Aura("player", { name = "Blessing of Wisdom", left = 3000 })
     Harness.Aura("party1", { name = "Greater Blessing of Kings", left = 3000 })
-    Harness.Aura("player", { name = "Devotion Aura" })
+    Harness.Aura("player", { name = "Devotion Aura", fromPlayer = true })
     redraw()
     assert.is_not_nil(Harness.HudRow("Blessing missing: Bob"))
     assert.is_nil(Harness.HudRow("No aura"))
@@ -182,7 +182,7 @@ describe("mana forecast", function()
       Harness.Advance(2)
     end
     local text = Harness.HudRow("Mana ").text.text
-    assert.are.equal("Mana ? -59/s (modelled)", text)
+    assert.are.equal("Mana ? -179/s (modelled)", text, "1800 mana over the 10 s floor, less 1/s regen")
   end)
 
   it("shows potion and rune timers for what you carry", function()

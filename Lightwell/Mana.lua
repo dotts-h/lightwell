@@ -37,15 +37,16 @@ function Mana.Slope(samples, now, max)
   return spent / (last - first)
 end
 
--- Modelled net mana per second from your casts in the window.
-function Mana.Model(casts, now, regen, refund)
+-- Modelled net mana per second from your casts in the window, over the part of it the fight has lasted.
+function Mana.Model(casts, now, since, regen, refund)
   local cost = 0
   for _, cast in ipairs(casts) do
     if now - cast.t <= WINDOW then
       cost = cost + cast.cost
     end
   end
-  return cost * (1 - refund) / WINDOW - (regen or 0)
+  local span = math.max(MIN_SPAN, math.min(WINDOW, now - (since or now - WINDOW)))
+  return cost * (1 - refund) / span - (regen or 0)
 end
 
 local function trim(list, now)
@@ -125,7 +126,7 @@ ns.Features.Register({
     else
       local _, casting = Read.ManaRegen()
       if casting ~= nil and #state.casts > 0 then
-        net, label = Mana.Model(state.casts, ctx.now, casting, expectedRefund(ctx)), Text.MODELLED
+        net, label = Mana.Model(state.casts, ctx.now, state.fightStart, casting, expectedRefund(ctx)), Text.MODELLED
       end
     end
     state.path = path or (net and "model") or "none"
@@ -141,7 +142,7 @@ ns.Features.Register({
       local oom = mana and net > 0 and mana / net or nil
       local outlast = oom == nil or oom >= goal
       local tail = oom and string.format(Text.MANA_OOM, Text.Time(oom)) or (net <= 0 and Text.MANA_GAINING or "")
-      text = string.format(Text.MANA_LINE, percent, net, tail, label)
+      text = string.format(Text.MANA_LINE, percent, -net, tail, label)
       rows[1] = { text = text, tone = outlast and "ok" or "warn", spell = "holyLight", timed = true }
     end
     local timers = Mana.Timers(ctx.now)

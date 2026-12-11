@@ -260,8 +260,9 @@ function COMMANDS.tank(rest)
   if not name then
     return Core.Notice(Text.TANK_USAGE)
   end
-  settings.tankName = name
-  Core.Notice(string.format(Text.TANK_SET, name))
+  local unit, found = Group.Find(name)
+  settings.tankName = found or name
+  Core.Notice(string.format(unit and Text.TANK_SET or Text.TANK_ABSENT, settings.tankName))
 end
 
 function COMMANDS.move(rest)
@@ -292,15 +293,21 @@ local SETTABLE = {
   oathwarn = "oathWarnMinutes",
 }
 
+-- Clamped to the same range as the options steppers.
 function COMMANDS.set(rest)
   local name, value = rest:match("^(%a+)%s+(%d+%.?%d*)$")
   local key = name and SETTABLE[name:lower()]
   if key == nil then
     return Core.Notice(Text.SET_USAGE)
   end
-  settings[key] = tonumber(value)
+  for _, number in ipairs(ns.Options.NUMBERS) do
+    if number.key == key then
+      value = math.max(number.min, math.min(number.max, tonumber(value)))
+    end
+  end
+  settings[key] = value
   ns.Options.Refresh()
-  Core.Notice(string.format(Text.SET_DONE, name:lower(), tonumber(value)))
+  Core.Notice(string.format(Text.SET_DONE, name:lower(), value))
 end
 
 function COMMANDS.sound(rest)

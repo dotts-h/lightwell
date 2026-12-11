@@ -266,11 +266,16 @@ function Read.CanAttack(unit)
   return call("boolean", UnitCanAttack, "player", unit) == true
 end
 
--- A group member worth checking: connected and alive. A secret answer counts as no.
+-- Whether the client holds the unit's auras: true, false (out of range), or nil when secret.
+function Read.Visible(unit)
+  return (call("boolean", UnitIsVisible, unit))
+end
+
+-- A group member worth checking: connected, alive and in sight. A secret answer counts as no.
 function Read.Eligible(unit)
   local connected = call("boolean", UnitIsConnected, unit)
   local dead = call("boolean", UnitIsDeadOrGhost, unit)
-  return connected == true and dead == false
+  return connected == true and dead == false and Read.Visible(unit) == true
 end
 
 function Read.Role(unit)

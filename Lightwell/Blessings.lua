@@ -28,7 +28,7 @@ end
 local function hasAura()
   local sawSecret = false
   for _, key in ipairs(Spells.With("aura")) do
-    local status = Read.Aura("player", Spells.Name(key), "HELPFUL")
+    local status = Read.Aura("player", Spells.Name(key), "HELPFUL|PLAYER")
     if status == "plain" then
       return true
     end

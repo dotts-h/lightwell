@@ -7,7 +7,7 @@ local client = {
   "CreateFrame", "UIParent", "issecretvalue", "InCombatLockdown", "C_AddOns", "C_Spell", "C_SpellBook",
   "IsPlayerSpell", "C_UnitAuras", "C_TooltipInfo", "C_Traits", "C_ClassTalents", "C_Item", "C_Container",
   "C_Timer", "UnitClass", "UnitName", "UnitExists", "UnitIsUnit", "UnitIsConnected", "UnitIsDeadOrGhost",
-  "UnitCanAssist", "UnitCanAttack", "UnitGroupRolesAssigned", "GetPartyAssignment", "IsInRaid", "IsInGroup",
+  "UnitCanAssist", "UnitIsVisible", "UnitCanAttack", "UnitGroupRolesAssigned", "GetPartyAssignment", "IsInRaid", "IsInGroup",
   "GetNumGroupMembers", "IsInInstance", "UnitPower", "UnitPowerMax", "UnitPowerPercent", "CurveConstants",
   "GetManaRegen", "GetSpellCritChance", "GetSpellBaseCooldown", "GetWeaponEnchantInfo", "GetTime",
   "GetBuildInfo", "NineSliceUtil", "ChatFontNormal", "UISpecialFrames", "PlaySound", "SOUNDKIT",

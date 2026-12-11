@@ -94,7 +94,7 @@ Harness.IsSecret = isSecret
 local W
 
 local function unit(name, extra)
-  local record = { name = name, exists = true, connected = true, dead = false, role = "NONE", mt = false, friendly = true }
+  local record = { name = name, exists = true, connected = true, dead = false, visible = true, role = "NONE", mt = false, friendly = true }
   for key, value in pairs(extra or {}) do
     record[key] = value
   end
@@ -520,6 +520,10 @@ local function install()
   G.UnitIsConnected = function(token)
     local u = record(token)
     return u ~= nil and u.connected
+  end
+  G.UnitIsVisible = function(token)
+    local u = record(token)
+    return u ~= nil and u.visible
   end
   G.UnitIsDeadOrGhost = function(token)
     local u = record(token)

@@ -40,7 +40,7 @@ ns.Features.Register({
       duration = left == nil and Read.AuraDuration(unit, aura) or nil,
       timed = true,
     }
-    if tankUnit ~= nil and not Read.IsUnit(unit, tankUnit) then
+    if tankUnit ~= nil and unit ~= tankUnit then
       rows[2] = { text = string.format(Text.OATH_NOT_TANK, tankName), tone = "warn" }
     end
     return rows
