@@ -38,6 +38,22 @@ Harness.CATALOG = {
 -- Spells a level-13 Protection Paladin knows (rank IDs as Classic trains them).
 Harness.LEVEL_13 = { 635, 21084, 21082, 20271, 465, 19740, 1152, 633, 498, 1022 }
 
+-- A level-60 Holy Paladin's kit.
+Harness.HOLY_60 = { 10329, 19943, 1311606, 1311595, 1328548, 20216, 10310, 1020, 5573, 10278, 4987, 20271, 20357,
+  20349, 20293, 20308, 25290, 25291, 20217, 25918, 25916, 25898, 10293, 19746, 437063, 20210, 1311074 }
+
+-- Logs in a level-60 Holy Paladin; setup(world) runs after the kit is in place.
+function Harness.Holy(setup)
+  Harness.Login(function(world)
+    for _, id in ipairs(Harness.HOLY_60) do
+      world.known[id] = true
+    end
+    if setup ~= nil then
+      setup(world)
+    end
+  end)
+end
+
 -- Events the stub client accepts; LEARNED_SPELL_IN_TAB is gone on the modern client.
 Harness.EVENTS = {}
 for _, event in ipairs({
@@ -146,7 +162,7 @@ local function new(kind, name, parent, template)
   setmetatable(widget, {
     __index = function(_, key)
       local method = Methods[kind] and Methods[kind][key] or Methods.Region[key]
-      if method == nil then
+      if method == nil and type(key) == "string" and key:match("^%u") then
         error(string.format("harness: %s has no method %s", kind, tostring(key)), 2)
       end
       return method

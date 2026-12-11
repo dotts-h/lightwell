@@ -91,8 +91,8 @@ function Group.Tank(settings, lastOath)
   if unit ~= nil then
     return unit, settings.tankName, "set"
   end
-  local focusName = Read.UnitExists("focus") and Read.UnitName("focus")
-  unit = focusName and Group.Find(focusName)
+  local focusName = Read.UnitExists("focus") and Read.UnitName("focus") or nil
+  unit = Group.Find(focusName)
   if unit ~= nil then
     return unit, focusName, "focus"
   end

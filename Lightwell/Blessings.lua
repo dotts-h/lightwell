@@ -34,7 +34,10 @@ local function hasAura()
     end
     sawSecret = sawSecret or status == "secret"
   end
-  return not sawSecret and false or nil
+  if sawSecret then
+    return nil
+  end
+  return false
 end
 
 ns.Features.Register({

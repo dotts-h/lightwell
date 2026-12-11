@@ -29,6 +29,9 @@ local ANYWHERE = { "COMBAT_LOG_EVENT_UNFILTERED", "CombatLogGetCurrentEventInfo"
 -- The one chat line Lightwell may print: the load line, from this file, this exact line, once.
 Api.CHAT_SITE = { file = "Core.lua", text = "print(Text.LOADED)" }
 
+-- "x and false or y" and "x and nil or y" always yield y: Lua's and/or is not a ternary for a falsy middle.
+local FALSY_TERNARY = { "and%s+false%s+or", "and%s+nil%s+or" }
+
 -- Tables the client saves, by the names Lightwell gives them.
 local SAVED = { "LightwellDB", "db", "saved", "settings" }
 
@@ -116,6 +119,13 @@ function Api.Scan(file, source)
       chatUsed = chatUsed or site
       if not site then
         name, rule = "print", "chat"
+      end
+    end
+    if name == nil then
+      for _, pattern in ipairs(FALSY_TERNARY) do
+        if text:find(pattern) then
+          name, rule = "and-false-or", "logic"
+        end
       end
     end
     if name == nil then
