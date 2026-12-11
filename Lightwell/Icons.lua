@@ -47,7 +47,10 @@ local last
 local ticker
 local mouse = { checked = 0, taken = 0, hidden = {} }
 local glowState = "unused"
+-- broken[key]: a build that threw, so the icon stays hidden this session. failed[key]: the last paint error;
+-- that icon is skipped for that paint and tried again on the next.
 local broken = {}
+local failed = {}
 local ranges = {}
 
 local function newCooldown(parent)
@@ -387,8 +390,10 @@ local function draw()
     end
     local ok, widget = pcall(paint, key, last.snapshot, last.patches[key] or {})
     if not ok then
-      broken[key] = tostring(widget)
-      if widgets[key] ~= nil then
+      if widgets[key] == nil then
+        broken[key] = tostring(widget)
+      else
+        failed[key] = tostring(widget)
         pcall(hide, widgets[key])
       end
     elseif widget ~= nil then
@@ -434,11 +439,6 @@ local function tick()
   end
 end
 
--- Repaints from the last patches: for events that change only what the icons read themselves.
-function Icons.Repaint()
-  tick()
-end
-
 function Icons.Place(offset)
   root:ClearAllPoints()
   root:SetPoint("CENTER", UIParent, "CENTER", offset.x, offset.y)
@@ -472,9 +472,9 @@ function Icons.Widget(key)
   return widgets[key]
 end
 
--- The error that hid a key's icon for the session, or nil.
+-- The error that hid a key's icon (for the session, or for the last paint), or nil.
 function Icons.Broken(key)
-  return broken[key]
+  return broken[key] or failed[key]
 end
 
 -- The patch the last paint used for a key, or nil.
@@ -490,6 +490,9 @@ function Icons.Lines()
   }
   for key, err in pairs(broken) do
     lines[#lines + 1] = string.format(Text.ICONS_BROKEN, key, err)
+  end
+  for key, err in pairs(failed) do
+    lines[#lines + 1] = string.format(Text.ICONS_FAILED, key, err)
   end
   if #mouse.hidden > 0 then
     lines[#lines + 1] = string.format(Text.ICONS_MOUSE_HIDDEN, table.concat(mouse.hidden, ", "))

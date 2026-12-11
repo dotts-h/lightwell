@@ -41,11 +41,7 @@ Core.DETECT_EVENTS = {
 }
 
 Core.BASE_EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
-  "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_USABLE", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
-
--- Events that change only what the icons read themselves: a repaint, no feature work. Mana changes are
--- followed by the icons' own 0.2 s repaint, so UNIT_POWER_FREQUENT is not needed.
-Core.ICON_EVENTS = { SPELL_UPDATE_USABLE = true }
+  "SPELL_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
 
 -- Events about the player only, registered with RegisterUnitEvent.
 Core.PLAYER_EVENTS = {
@@ -229,9 +225,6 @@ function Core.Settings()
 end
 
 function Core.Handle(event, ...)
-  if Core.ICON_EVENTS[event] then
-    return ns.Icons.Repaint()
-  end
   if Core.DETECT_EVENTS[event] then
     Core.Detect()
   elseif event == "PLAYER_REGEN_DISABLED" then

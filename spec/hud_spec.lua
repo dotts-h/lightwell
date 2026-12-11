@@ -246,7 +246,7 @@ describe("range and mana tints", function()
 
   it("shows nothing when the usable answer is secret", function()
     Harness.World().usable[635] = "secret"
-    Harness.Fire("SPELL_UPDATE_USABLE")
+    Harness.Advance(0.25)
     assert.is_nil(widget("holyLight").usable)
     assert.are.same({ 1, 1, 1 }, widget("holyLight").icon.vertex)
   end)
@@ -470,7 +470,20 @@ describe("review fixes (unit 2)", function()
     assert.is_nil(icons().shown.judgement)
     assert.is_true(icons().shown.hammer, "the other icons still draw")
     assert.matches("Judgement: hidden, a client call failed", reportText(), 1, true)
-    assert.matches("Hidden after a client error: judgement", reportText(), 1, true)
+    assert.matches("Last paint error, retried on every paint: judgement", reportText(), 1, true)
+    widget("judgement").icon.SetDesaturated = nil
+    Harness.Advance(0.25)
+    assert.is_true(icons().shown.judgement, "a paint error is retried and recovers")
+  end)
+
+  it("survives a client that refuses to build icons: no error escapes, the load line says 0", function()
+    Harness.Login(function(world)
+      world.failMask = true
+    end)
+    assert.are.same({ "Lightwell ready: 0 icons, prot layout. /lw report" }, Harness.Printed())
+    assert.matches("Hidden for the session, its build failed: judgement", reportText(), 1, true)
+    Harness.Advance(1)
+    assert.are.same({}, shown())
   end)
 
   it("glows Oath of Light when it sits on someone other than the tank", function()

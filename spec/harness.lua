@@ -314,6 +314,9 @@ local function frameMethods(extra)
       return text
     end,
     CreateMaskTexture = function(self)
+      if W.failMask then
+        error("harness: CreateMaskTexture refused", 2)
+      end
       return new("Texture", nil, self)
     end,
     SetFrameLevel = function(self, level)

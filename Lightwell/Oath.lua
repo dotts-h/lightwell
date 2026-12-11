@@ -57,7 +57,7 @@ ns.Features.Register({
     state.lastHolder = Read.UnitName(unit) or state.lastHolder
     local left = Read.AuraLeft(aura, ctx.now)
     local low = left ~= nil and left < ctx.settings.oathWarnMinutes * 60
-    local offTank = tankUnit ~= nil and unit ~= tankUnit
+    local offTank = tankUnit ~= nil and not Read.IsUnit(unit, tankUnit)
     return { oath = { lit = true, text = Text.Time(left), tone = low and "warn" or nil, glow = offTank or nil, missing = low or nil } }
   end,
   lines = function(ctx, state)
