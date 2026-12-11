@@ -10,7 +10,7 @@ local client = {
   "UnitCanAssist", "UnitIsVisible", "UnitCanAttack", "UnitGroupRolesAssigned", "GetPartyAssignment", "IsInRaid", "IsInGroup",
   "GetNumGroupMembers", "IsInInstance", "UnitPower", "UnitPowerMax", "UnitPowerPercent", "CurveConstants",
   "GetManaRegen", "GetSpellCritChance", "GetSpellBaseCooldown", "GetWeaponEnchantInfo", "GetTime",
-  "GetBuildInfo", "NineSliceUtil", "ChatFontNormal", "UISpecialFrames", "PlaySound", "SOUNDKIT",
+  "GetBuildInfo", "NineSliceUtil", "IsSpellInRange", "ChatFontNormal", "UISpecialFrames", "PlaySound", "SOUNDKIT",
 }
 
 local addon = { "LightwellDB", "LightwellHud", "LightwellReportWindow", "LightwellOptions", "SLASH_LIGHTWELL1",

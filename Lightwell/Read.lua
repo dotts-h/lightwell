@@ -194,6 +194,114 @@ function Read.CooldownObject(spellID)
   return ok and duration or nil
 end
 
+-- True only when the client plainly says the spell's cooldown is the global cooldown.
+function Read.OnGCD(spellID)
+  local info = call("table", api(C_Spell and C_Spell.GetSpellCooldown), spellID)
+  return info ~= nil and not isSecret(info.isOnGCD) and info.isOnGCD == true
+end
+
+-- Moonwell's Range.Read: C_Spell.IsSpellInRange first, the global 1/0 form second. Returns the answer and
+-- "plain" (true or false), "secret" (the answer is a secret only a widget may read), or "none".
+function Read.InRange(spellID, name, unit)
+  local secret
+  local fn = api(C_Spell and C_Spell.IsSpellInRange)
+  if fn ~= nil then
+    local ok, answer = pcall(fn, spellID, unit)
+    if ok and isSecret(answer) then
+      secret = answer
+    elseif ok and type(answer) == "boolean" then
+      note("range", "plain")
+      return answer, "plain"
+    end
+  end
+  fn = api(IsSpellInRange)
+  if fn ~= nil then
+    local ok, answer = pcall(fn, name, unit)
+    if ok and not isSecret(answer) and (answer == 1 or answer == 0) then
+      note("range", "plain")
+      return answer == 1, "plain"
+    end
+  end
+  if secret ~= nil then
+    note("range", "secret")
+    return secret, "secret"
+  end
+  note("range", "none")
+  return nil, "none"
+end
+
+-- "ok", "noMana", "no", or nil when the answer is secret or missing. Both returns must be plain.
+function Read.Usable(spellID)
+  local fn = api(C_Spell and C_Spell.IsSpellUsable)
+  if fn == nil then
+    note("usable", "missing")
+    return nil
+  end
+  local ok, usable, noMana = pcall(fn, spellID)
+  if not ok or isSecret(usable) or isSecret(noMana) or type(usable) ~= "boolean" then
+    note("usable", "secret")
+    return nil
+  end
+  note("usable", "plain")
+  if noMana == true then
+    return "noMana"
+  end
+  return usable and "ok" or "no"
+end
+
+-- Points spent in { Holy, Protection, Retribution }, read as Moonwell's Mode.lua reads the Priest's: the
+-- class tree's three display groups in tab order. Returns the points, or nil and why ("missing", "secret",
+-- "unusable"). Zero points spent is a plain answer.
+function Read.TreePoints()
+  local traits, talents = C_Traits, C_ClassTalents
+  if type(talents) ~= "table" or api(talents.GetActiveConfigID) == nil or type(traits) ~= "table"
+    or api(traits.GetConfigInfo) == nil or api(traits.GetGroupDisplayInfoByTreeID) == nil
+    or api(traits.GetGroupCurrencyInfo) == nil then
+    return nil, "missing"
+  end
+  local function need(value, kind)
+    if isSecret(value) then
+      error("secret", 0)
+    end
+    if type(value) ~= kind then
+      error("unusable", 0)
+    end
+    return value
+  end
+  local ok, result = pcall(function()
+    local configID = need(talents.GetActiveConfigID(), "number")
+    local config = need(traits.GetConfigInfo(configID), "table")
+    local treeID = need(need(config.treeIDs, "table")[1], "number")
+    local groups = need(traits.GetGroupDisplayInfoByTreeID(treeID), "table")
+    if #groups ~= 3 then
+      error("unusable", 0)
+    end
+    local groupIDs = {}
+    for index = 1, 3 do
+      groupIDs[index] = need(need(groups[index], "table").groupID, "number")
+    end
+    local spentBy = {}
+    for _, info in ipairs(need(traits.GetGroupCurrencyInfo(configID, groupIDs), "table")) do
+      local currency = need(need(need(info, "table").currencyInfos, "table")[1], "table")
+      spentBy[need(info.traitNodeGroupID, "number")] = need(currency.spent, "number")
+    end
+    local points = {}
+    for index = 1, 3 do
+      points[index] = spentBy[groupIDs[index]] or 0
+    end
+    return points
+  end)
+  if ok then
+    return result
+  end
+  return nil, result == "secret" and "secret" or "unusable"
+end
+
+-- An item's icon file ID, or nil.
+function Read.ItemIcon(itemID)
+  return (call("number", api(C_Item and C_Item.GetItemIconByID), itemID))
+end
+
 -- The spell's base cooldown in seconds, or nil.
 function Read.BaseCooldown(spellID)
   local ms = call("number", GetSpellBaseCooldown, spellID)

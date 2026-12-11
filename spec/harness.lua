@@ -33,10 +33,14 @@ Harness.CATALOG = {
   [25771] = "Forbearance", [20186] = "Judgement of Wisdom", [20185] = "Judgement of Light",
   [21183] = "Judgement of the Crusader", [20184] = "Judgement of Justice",
   [17627] = "Distilled Wisdom", [24363] = "Mana Regeneration",
+  [20154] = "Seal of Righteousness", [20162] = "Seal of the Crusader", [1310994] = "Swift Judgement",
+  [678] = "Holy Strike", [679] = "Holy Strike", [10333] = "Holy Strike", [853] = "Hammer of Justice",
+  [10308] = "Hammer of Justice", [26573] = "Consecration", [20924] = "Consecration", [20925] = "Holy Shield",
+  [1239570] = "Holy Shield", [25780] = "Righteous Fury",
 }
 
 -- Spells a level-13 Protection Paladin knows (rank IDs as Classic trains them).
-Harness.LEVEL_13 = { 635, 21084, 21082, 20271, 465, 19740, 1152, 633, 498, 1022 }
+Harness.LEVEL_13 = { 635, 20154, 21082, 20271, 465, 19740, 1152, 633, 498, 1022, 678, 853, 25780 }
 
 -- A level-60 Holy Paladin's kit.
 Harness.HOLY_60 = { 10329, 19943, 1311606, 1311595, 1328548, 20216, 10310, 1020, 5573, 10278, 4987, 20271, 20357,
@@ -116,6 +120,8 @@ local function freshWorld()
     raid = false,
     group = false,
     cooldowns = {},
+    range = {},
+    usable = {},
     baseCooldowns = {},
     costs = {},
     power = 3000,
@@ -593,6 +599,26 @@ local function install()
     GetSpellPowerCost = function(id)
       return { { type = 0, cost = W.costs[id] or 0 } }
     end,
+    IsSpellInRange = function(id, token)
+      local answer = W.range[id]
+      if answer == "secret" then
+        return Harness.Secret(false)
+      end
+      if answer == nil or record(token) == nil then
+        return nil
+      end
+      return answer
+    end,
+    IsSpellUsable = function(id)
+      local answer = W.usable[id]
+      if answer == "secret" then
+        return Harness.Secret(true), Harness.Secret(false)
+      end
+      if answer == "noMana" then
+        return false, true
+      end
+      return answer ~= "no", false
+    end,
   }
   G.C_SpellBook = {
     IsSpellKnown = function(id)
@@ -667,6 +693,9 @@ local function install()
       local item = W.items[id]
       return item and item.spell or nil
     end,
+    GetItemIconByID = function(id)
+      return 900000 + id
+    end,
   }
   G.C_Container = {
     GetItemCooldown = function(id)
@@ -693,9 +722,9 @@ local function install()
       return tip
     end,
   }
-  if W.talents ~= nil then
+  if W.talents ~= nil or W.trees ~= nil then
     local nodes = {}
-    for _, talent in ipairs(W.talents) do
+    for _, talent in ipairs(W.talents or {}) do
       nodes[#nodes + 1] = talent
     end
     G.C_ClassTalents = {
@@ -722,6 +751,22 @@ local function install()
       end,
       GetDefinitionInfo = function(definition)
         return { spellID = nodes[definition].spellID }
+      end,
+      GetGroupDisplayInfoByTreeID = function()
+        if W.trees == nil then
+          return nil
+        end
+        return { { groupID = 11 }, { groupID = 12 }, { groupID = 13 } }
+      end,
+      GetGroupCurrencyInfo = function(_, groupIDs)
+        if W.trees == "secret" then
+          return Harness.Secret({})
+        end
+        local list = {}
+        for index, groupID in ipairs(groupIDs) do
+          list[index] = { traitNodeGroupID = groupID, currencyInfos = { { spent = W.trees[index] } } }
+        end
+        return list
       end,
     }
   else
