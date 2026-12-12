@@ -279,6 +279,7 @@ describe("options", function()
   it("steps a number setting within its range", function()
     Harness.Holy()
     Harness.Slash("/lw options")
+    Harness.ns.Panel.Show("display")
     local stepper
     for _, control in ipairs(Harness.ns.Panel.controls) do
       if control.label ~= nil and control.label.text == "Illumination refund if unreadable: 50%" then

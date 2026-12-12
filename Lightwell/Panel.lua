@@ -18,11 +18,18 @@ ns.Panel = Panel
 Panel.PAGES = { "spells", "display", "layout", "profiles" }
 Panel.WIDTH, Panel.HEIGHT = 440, 460
 Panel.CONFIRM_FOR = 3
+Panel.NUDGES = {
+  { label = "<", x = -10, y = 0 },
+  { label = ">", x = 10, y = 0 },
+  { label = "^", x = 0, y = 10 },
+  { label = "v", x = 0, y = -10 },
+}
 Panel.COALESCE = 0.2
 Panel.SIDE_ORDER = { "left", "right", "under" }
 
 local frame
 local pages = {}
+local holders = {}
 local tabs = {}
 local controls = {}
 local current = "spells"
@@ -30,6 +37,7 @@ local stepped = {}
 local confirm = {}
 local relayoutQueued = false
 local addOns = "missing"
+local broken
 
 local function core()
   return ns.Core
@@ -58,17 +66,28 @@ end
 
 -- A slider drag out of combat relayouts at most every 0.2 s; the call is trailing, so the last value lands
 -- (Fable R4 settings N3, settings 2 N2).
+local function relayoutNow()
+  if not relayoutQueued then
+    return
+  end
+  relayoutQueued = false
+  ns.Icons.Relayout()
+  core().Redraw()
+  Panel.Refresh()
+end
+
 local function relayoutSoon()
   if relayoutQueued then
     return
   end
   relayoutQueued = true
-  C_Timer.After(Panel.COALESCE, function()
-    relayoutQueued = false
-    ns.Icons.Relayout()
-    core().Redraw()
-    Panel.Refresh()
-  end)
+  C_Timer.After(Panel.COALESCE, relayoutNow)
+end
+
+-- A fight that starts inside the coalesce window gets the relayout first, so the record it freezes on is the one
+-- the buttons were placed by (Fable R4B M3 W3). In lockdown already, the layout job simply waits.
+function Panel.FlushRelayout()
+  relayoutNow()
 end
 
 -- Saves a value in the profile in use. layout: it moves buttons, so it goes through the layout job (and waits in
@@ -183,6 +202,9 @@ local function marked(control, key, anchor)
   control.clock = Window.Label(control, Text.CLOCK_MARK, "GameFontNormalSmall", { 1, 0.3, 0.2 })
   control.clock:SetPoint("LEFT", anchor or control, "RIGHT", 6, 0)
   control.clock:Hide()
+  Window.Tip(control, function()
+    return control.clock:IsShown() and Text.APPLIES_AFTER or nil
+  end)
   return control
 end
 
@@ -200,7 +222,8 @@ local SPELL_GROUPS = {
   { group = "auras", header = Text.LABEL_AURAS },
   { group = "buffs", header = Text.LABEL_BUFFS },
   { group = "heals", header = Text.LABEL_HEALS },
-  { group = "strike", header = Text.LABEL_UTILITIES, sub = Text.STRIP_STRIKE },
+  { header = Text.LABEL_UTILITIES },
+  { group = "strike", sub = Text.STRIP_STRIKE },
   { group = "guard", sub = Text.STRIP_GUARD },
 }
 
@@ -210,7 +233,7 @@ function Panel.SpellRows(snapshot)
   local members = ns.Layout.Members(snapshot, nil)
   for _, entry in ipairs(SPELL_GROUPS) do
     rows[#rows + 1] = { header = entry.header, sub = entry.sub }
-    for _, key in ipairs(members[entry.group]) do
+    for _, key in ipairs(entry.group and members[entry.group] or {}) do
       rows[#rows + 1] = { key = key }
     end
   end
@@ -230,9 +253,11 @@ local function buildSpells(page)
   page.scroll:SetPoint("TOPLEFT", page, "TOPLEFT", 10, -10)
   page.scroll:SetPoint("BOTTOMRIGHT", page, "BOTTOMRIGHT", -28, 40)
   page.rows = {}
-  page.showAll = marked(button(page, Text.SHOW_ALL, 10, -(Panel.HEIGHT - 140), function()
+  page.showAll = marked(Window.Button(page, Text.SHOW_ALL, function()
     set("hidden", {}, true)
-  end, 110), "hidden")
+  end), "hidden")
+  page.showAll:SetSize(110, 22)
+  page.showAll:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", 10, 8)
   add(page, page.showAll)
   page.refresh = function()
     local snapshot = core().Snapshot()
@@ -273,7 +298,7 @@ local function buildSpells(page)
         row.check:Hide()
         row.icon:Hide()
         row.text:SetFontObject(data.header and "GameFontNormal" or "GameFontHighlightSmall")
-        row.text:SetText(data.header and (data.sub and (data.header .. " · " .. data.sub) or data.header) or data.sub)
+        row.text:SetText(data.header or data.sub)
         row.text:ClearAllPoints()
         row.text:SetPoint("TOPLEFT", child, "TOPLEFT", data.header and 0 or 8, y - 4)
         row.text:Show()
@@ -349,7 +374,7 @@ local function buildDisplay(page)
     end, function(on)
       local features = Profile.Copy(profile().features)
       features[feature.key] = on
-      set("features", features)
+      set("features", features, feature.kind == "layout")
     end)
     y = y - 22
   end
@@ -366,13 +391,14 @@ local function buildDisplay(page)
   end)
   y = y - 26
   for _, number in ipairs(Profile.NUMBERS) do
-    if number.key ~= "fade" and number.key ~= "scale" and number.label ~= nil then
+    if number.label ~= nil then
       slider(page, number.key, 10, y, function(value)
         return string.format(number.label, value)
       end)
       y = y - 26
     end
   end
+  page.height = -y + 10
 end
 
 -- Layout ----------------------------------------------------------------------------------------------------------
@@ -443,7 +469,10 @@ local function buildLayout(page)
       end, 70)
       page.place[group][side] = choice
     end
-    marked(page.place[group].left, "place")
+    page.placeClock = page.placeClock or {}
+    page.placeClock[group] = Window.Label(page, Text.CLOCK_MARK, "GameFontNormalSmall", { 1, 0.3, 0.2 })
+    page.placeClock[group]:SetPoint("LEFT", page.place[group].under, "RIGHT", 4, 0)
+    page.placeClock[group]:Hide()
     y = y - 26
   end
   page.fits = {}
@@ -467,10 +496,18 @@ local function buildLayout(page)
       say(why)
     end
   end, 120)
-  page.center = marked(button(page, Text.CENTER, 290, y, function()
+  page.center = add(page, marked(button(page, Text.CENTER, 290, y, function()
     set("icons", { x = 0, y = Profile.ICONS.y.default }, true)
     ns.Icons.Place(profile().icons)
-  end, 80), "icons")
+  end, 80), "icons"))
+  y = y - 28
+  for index, nudge in ipairs(Panel.NUDGES) do
+    button(page, nudge.label, 10 + (index - 1) * 34, y, function()
+      local icons = profile().icons
+      set("icons", { x = icons.x + nudge.x, y = icons.y + nudge.y }, true)
+      ns.Icons.Place(profile().icons)
+    end, 30)
+  end
   y = y - 32
   page.reset = button(page, Text.RESET_LAYOUT, 10, y, function()
     if refused() or not confirmed("layout") then
@@ -485,13 +522,22 @@ local function buildLayout(page)
     Panel.Refresh()
   end, 120)
   y = y - 30
-  label(page, Text.LAYOUT_NOTE, "GameFontHighlightSmall", 10, y)
+  local note = label(page, Text.LAYOUT_NOTE, "GameFontHighlightSmall", 10, y)
+  note:SetWidth(Panel.WIDTH - 60)
+  page.height = -y + 40
   page.refresh = function()
     local resolved = sides()
+    local record = ns.Layout.Record()
     for group, choices in pairs(page.place) do
       for side, choice in pairs(choices) do
         Window.Lit(choice, resolved[group] == side)
         Window.Dim(choice, resolved[group] ~= side and not Panel.Room(group, side))
+      end
+      local waits = inCombat() and record ~= nil and record.settings.place[group] ~= profile().place[group]
+      if waits then
+        page.placeClock[group]:Show()
+      else
+        page.placeClock[group]:Hide()
       end
     end
     for index, line in ipairs(Panel.FitLines()) do
@@ -526,7 +572,7 @@ local function specLine()
   local points = spec.points and string.format("%d/%d/%d", spec.points[1], spec.points[2], spec.points[3]) or Text.UNREADABLE
   local db = core().Db()
   local who = db.pin == "auto" and Text.SPEC_AUTO or Text.SPEC_PINNED
-  return string.format(Text.SPEC_LINE, who, Text.SPEC_NAMES[spec.name], points)
+  return string.format(Text.SPEC_LINE, who, Text.SPEC_NAMES[spec.name] or tostring(spec.name), points)
 end
 
 local function buildProfiles(page)
@@ -569,6 +615,9 @@ local function buildProfiles(page)
     local name = core().ProfileName()
     if name == "shared" then
       return say(Text.COPY_NEEDS_SPEC)
+    end
+    if not confirmed("copy") then
+      return
     end
     Profile.CopyShared(name)
     ns.Zoom.Update()
@@ -623,9 +672,9 @@ function Panel.Show(name)
   current = name
   for _, key in ipairs(Panel.PAGES) do
     if key == name then
-      pages[key]:Show()
+      holders[key]:Show()
     else
-      pages[key]:Hide()
+      holders[key]:Hide()
     end
     tabs[key].select(key == name)
   end
@@ -633,34 +682,51 @@ function Panel.Show(name)
   Panel.Refresh()
 end
 
+-- Built into a local and kept only once every page is built, so a page that raises leaves no half-built window
+-- for the core paths to trip on (Fable R4B M3 W1). The Display and Layout pages scroll: they are taller than the
+-- page area.
+local SCROLLED = { display = true, layout = true }
+
 local function build()
   local db = core().Db()
-  frame = Window.Settings("LightwellSettings", Panel.WIDTH, Panel.HEIGHT, Text.SETTINGS_TITLE, "settingsWindow", db)
-  frame:SetScript("OnHide", function()
+  local window = Window.Settings("LightwellSettings", Panel.WIDTH, Panel.HEIGHT, Text.SETTINGS_TITLE, "settingsWindow", db)
+  window:SetScript("OnHide", function()
     stepped.closed = true
   end)
-  frame.profile = Window.Label(frame, "", "GameFontHighlightSmall")
-  frame.profile:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -14, -34)
-  frame.pending = Window.Label(frame, "", "GameFontNormalSmall", { 1, 0.3, 0.2 })
-  frame.pending:SetPoint("TOPLEFT", frame, "TOPLEFT", 14, -76)
-  frame.pending:SetWidth(Panel.WIDTH - 28)
-  frame.status = Window.Label(frame, "", "GameFontHighlightSmall")
-  frame.status:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 14, 44)
+  window.profile = Window.Label(window, "", "GameFontHighlightSmall")
+  window.profile:SetPoint("TOPRIGHT", window, "TOPRIGHT", -14, -34)
+  window.pending = Window.Label(window, "", "GameFontNormalSmall", { 1, 0.3, 0.2 })
+  window.pending:SetPoint("TOPLEFT", window, "TOPLEFT", 14, -76)
+  window.pending:SetWidth(Panel.WIDTH - 28)
+  window.status = Window.Label(window, "", "GameFontHighlightSmall")
+  window.status:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 14, 44)
   for index, name in ipairs(Panel.PAGES) do
-    local tab = Window.Tab(frame, Text.PAGE_NAMES[name], function()
+    local tab = Window.Tab(window, Text.PAGE_NAMES[name], function()
       Panel.Show(name)
     end)
-    tab:SetPoint("TOPLEFT", frame, "TOPLEFT", 14 + (index - 1) * 102, -48)
+    tab:SetPoint("TOPLEFT", window, "TOPLEFT", 14 + (index - 1) * 102, -48)
     if not tab.native then
       tab:SetSize(98, 22)
     end
     tabs[name] = tab
-    local page = CreateFrame("Frame", nil, frame)
-    page:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -92)
-    page:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -4, 60)
+    local holder = CreateFrame("Frame", nil, window)
+    holder:SetPoint("TOPLEFT", window, "TOPLEFT", 4, -92)
+    holder:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -4, 60)
+    local page = holder
+    if SCROLLED[name] then
+      local scroll = Window.Scroll(holder)
+      scroll:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+      scroll:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -24, 0)
+      page = scroll.child
+      page:SetWidth(Panel.WIDTH - 40)
+    end
     BUILDERS[name](page)
-    pages[name] = page
+    if page.height ~= nil then
+      page:SetHeight(page.height)
+    end
+    holders[name], pages[name] = holder, page
   end
+  frame = window
   Panel.frame = frame
   Panel.pages = pages
   Panel.controls = controls
@@ -668,21 +734,22 @@ end
 
 -- Redraws every control from the profile in use, the pending line and the profile label.
 function Panel.Refresh()
-  if frame == nil then
+  if frame == nil or not frame:IsShown() then
     return
   end
   local name = core().ProfileName()
-  frame.profile:SetText(string.format(Text.PROFILE_LABEL, name == "shared" and Text.SHARED or Text.SPEC_NAMES[name]))
+  frame.profile:SetText(string.format(Text.PROFILE_LABEL, name == "shared" and Text.SHARED or Text.SPEC_NAMES[name] or tostring(name)))
   local pending = Panel.Pending()
   if #pending > 0 then
-    frame.pending:SetText(string.format(Text.PENDING_LINE, #pending, table.concat(pending, ", ")))
+    frame.pending:SetText(string.format(#pending == 1 and Text.PENDING_LINE_ONE or Text.PENDING_LINE, #pending,
+      table.concat(pending, ", ")))
   elseif inCombat() then
     frame.pending:SetText(Text.IN_COMBAT_NONE)
   else
     frame.pending:SetText("")
   end
   for _, control in ipairs(controls) do
-    if control.refresh ~= nil then
+    if control.refresh ~= nil and control.page == pages[current] then
       control.refresh()
     end
     if control.clock ~= nil then
@@ -693,17 +760,28 @@ function Panel.Refresh()
       end
     end
   end
-  for _, key in ipairs(Panel.PAGES) do
-    if pages[key].refresh ~= nil then
-      pages[key].refresh()
-    end
+  if pages[current].refresh ~= nil then
+    pages[current].refresh()
   end
 end
 
 -- /lw: opens the window at its saved spot, in combat too (your own choice; it then takes the mouse wherever it is).
 function Panel.Open(page)
+  if broken ~= nil then
+    return core().Notice(string.format(Text.SETTINGS_BROKEN, broken))
+  end
   if frame == nil then
-    build()
+    local ok, err = pcall(build)
+    if not ok then
+      -- One failed build, reported once: no half-built window, and no second LightwellSettings on the next /lw.
+      broken = tostring(err)
+      controls, tabs, holders, pages = {}, {}, {}, {}
+      local half = rawget(_G, "LightwellSettings")
+      if type(half) == "table" then
+        Window.Try(half, "Hide")
+      end
+      return core().Notice(string.format(Text.SETTINGS_BROKEN, broken))
+    end
   end
   stepped.combat, stepped.unlock = nil, nil
   frame:Show()
@@ -788,8 +866,11 @@ function Panel.Lines()
   end
   local spec = core().Spec()
   local points = spec.points and string.format("%d/%d/%d", spec.points[1], spec.points[2], spec.points[3]) or Text.UNREADABLE
-  lines[#lines + 1] = string.format(Text.TALENT_GROUPS, active, count, failed and Text.REFUSED or Text.OK, spec.name, points,
-    core().ProfileName())
+  lines[#lines + 1] = string.format(Text.TALENT_GROUPS, active, count, failed and Text.REFUSED or Text.OK, tostring(spec.name),
+    points, tostring(core().ProfileName()))
+  if broken ~= nil then
+    lines[#lines + 1] = string.format(Text.SETTINGS_BROKEN, broken)
+  end
   local pending = Panel.Pending()
   lines[#lines + 1] = string.format(Text.SETTINGS_STATE, ns.Unlock.IsUnlocked() and Text.UNLOCKED or Text.LOCKED,
     #pending > 0 and table.concat(pending, ", ") or Text.NONE)

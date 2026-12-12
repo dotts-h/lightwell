@@ -76,9 +76,12 @@ local function place()
   end
   local plan = view.plan
   local offset = ns.Core.Profile().icons
-  handle:ClearAllPoints()
-  handle:SetPoint("TOPRIGHT", UIParent, "CENTER", offset.x + plan.handle.r, offset.y + plan.handle.t)
-  ns.Window.Try(handle, "SetUserPlaced", false)
+  -- Never re-anchored under the cursor mid-drag (Fable R4B M3 B2); the outlines follow the handle anyway.
+  if not dragging then
+    handle:ClearAllPoints()
+    handle:SetPoint("TOPRIGHT", UIParent, "CENTER", offset.x + plan.handle.r, offset.y + plan.handle.t)
+    ns.Window.Try(handle, "SetUserPlaced", false)
+  end
   overlay:ClearAllPoints()
   overlay:SetPoint("CENTER", handle, "TOPRIGHT", -plan.handle.r, -plan.handle.t)
   local index = outline(0, plan.zone, Unlock.BLUE)
@@ -129,7 +132,9 @@ end
 
 local function build()
   handle = CreateFrame("Frame", "LightwellHandle", UIParent)
-  pcall(NineSliceUtil.ApplyLayoutByName, handle, "TooltipDefaultLayout")
+  pcall(function()
+    NineSliceUtil.ApplyLayoutByName(handle, "TooltipDefaultLayout")
+  end)
   handle:SetSize(ns.Groups.HANDLE.width, ns.Groups.HANDLE.height)
   handle:SetFrameStrata("HIGH")
   handle:SetClampedToScreen(true)
@@ -172,7 +177,7 @@ end
 -- the saved spot.
 function Unlock.Lock()
   if not unlocked then
-    return
+    return false
   end
   unlocked = false
   ns.Fade.unlocked = nil
@@ -184,6 +189,7 @@ function Unlock.Lock()
   handle:Hide()
   ns.Panel.ComeBack("unlock")
   ns.Core.Redraw()
+  return true
 end
 
 -- Redraws the handle and outlines after a layout, while unlocked.

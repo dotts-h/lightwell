@@ -164,6 +164,8 @@ describe("lints", function()
     assert.are.equal(1, #Mouse.Scan("Unlock.lua", 'CreateFrame("Button", nil, UIParent)'))
     assert.are.equal(1, #Mouse.Scan("Panel.lua", 'CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")'),
       "the settings pages take no input of their own: Window.lua makes every control")
+    assert.are.equal(1, #Mouse.Scan("Icons.lua", "local b = ns.Window.Button(root, 'x', f)"), "a HUD file may not call a control")
+    assert.are.equal(0, #Mouse.Scan("Panel.lua", "local b = Window.Button(page, 'x', f)"))
   end)
 
   it("the API lint flags automation, the combat log, chat and secrets into saved variables", function()

@@ -79,6 +79,12 @@ function Lint.Closes(raw)
   return raw:match("^end%s*$") ~= nil or raw:match("^end%s*%-%-") ~= nil
 end
 
+-- Round 4: the settings controls Window.lua makes take the mouse, so only the windows may call them (Fable R4B M3
+-- W9): a HUD file that calls one is a finding.
+Lint.CONTROLS = { "Window.Button(", "Window.Check(", "Window.Slider(", "Window.Tab(", "Window.Scroll(", "Window.Tip(",
+  "Window.Settings(", "Window.Shell(" }
+Lint.CONTROL_FILES = { ["Window.lua"] = true, ["Panel.lua"] = true }
+
 -- Round 3: the zoom poll's read-only camera lines, exact, in one file. No camera call is made or hooked.
 Lint.ZOOM_SITE = {
   file = "Zoom.lua",
@@ -165,6 +171,9 @@ function Lint.Scan(file, source)
     if name == nil and allowed ~= true and not (type(allowed) == "table" and allowed[text])
       and not (inside ~= nil and inside[text]) then
       name = hit(text, INPUT) or frameKind(text)
+    end
+    if name == nil and not Lint.CONTROL_FILES[file] then
+      name = hit(text, Lint.CONTROLS)
     end
     if Lint.Closes(raw) then
       inside = nil

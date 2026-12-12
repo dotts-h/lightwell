@@ -254,6 +254,10 @@ Text.PAGE_NAMES = { spells = "Spells", display = "Display", layout = "Layout", p
 Text.PROFILE_LABEL = "Profile: %s"
 Text.SHARED = "shared"
 Text.PENDING_LINE = "In combat: %d changes wait for the end of combat (%s)."
+Text.PENDING_LINE_ONE = "In combat: %d change waits for the end of combat (%s)."
+Text.APPLIES_AFTER = "Applies when combat ends"
+Text.ALREADY_LOCKED = "Already locked"
+Text.SETTINGS_BROKEN = "The settings window could not be built: %s"
 Text.IN_COMBAT_NONE = "In combat: layout changes wait for the end of combat."
 Text.PENDING_NAMES = { profile = "Profile switch", scale = "Icon size", gap = "Space between groups", zone = "Clear zone size",
   zoom = "Zoom follow", click = "Left-click casts", icons = "Position" }

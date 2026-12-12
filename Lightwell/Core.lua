@@ -263,6 +263,7 @@ function Core.Handle(event, ...)
     Core.DetectSoon(event)
   end
   if event == "PLAYER_REGEN_DISABLED" then
+    ns.Panel.FlushRelayout()
     combat = true
     ns.Unlock.Lock()
     ns.Panel.StepAside("combat")
@@ -346,8 +347,7 @@ function COMMANDS.unlock()
 end
 
 function COMMANDS.lock()
-  ns.Unlock.Lock()
-  Core.Notice(Text.LOCKED_NOTICE)
+  Core.Notice(ns.Unlock.Lock() and Text.LOCKED_NOTICE or Text.ALREADY_LOCKED)
 end
 
 function COMMANDS.tank(rest)

@@ -258,16 +258,27 @@ function Window.Slider(parent, number, get, set, format)
     slider:SetPoint("LEFT", holder, "LEFT", 170, 0)
     slider:Init(get(), number.min, number.max, steps, {})
     slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
-      set(value)
+      if not holder.syncing then
+        set(value)
+      end
     end, slider)
   end) then
     holder.label:SetPoint("LEFT", holder, "LEFT", 0, 0)
     holder.native = slider
+    -- Setting the slider from the saved value must not write it back (Fable R4B M3 W2).
     holder.refresh = function()
       holder.label:SetText(format(get()))
-      pcall(slider.SetValue, slider, get())
+      if math.abs((slider.shown_value or -1) - get()) > 1e-6 then
+        holder.syncing = true
+        pcall(slider.SetValue, slider, get())
+        holder.syncing = nil
+        slider.shown_value = get()
+      end
     end
     return holder
+  end
+  if slider ~= nil then
+    Window.Try(slider, "Hide")
   end
   Window.templates.MinimalSliderWithSteppersTemplate = "fallback"
   holder.label:SetPoint("LEFT", holder, "LEFT", 54, 0)
@@ -301,6 +312,9 @@ function Window.Tab(parent, text, onClick)
       pcall(on and PanelTemplates_SelectTab or PanelTemplates_DeselectTab, tab)
     end
     return tab
+  end
+  if tab ~= nil then
+    Window.Try(tab, "Hide")
   end
   Window.templates.PanelTopTabButtonTemplate = "fallback"
   local button = Window.Button(parent, text, onClick)
@@ -366,7 +380,17 @@ function Window.Settings(name, width, height, title, spotKey, settings)
     if type(UISpecialFrames) == "table" then
       table.insert(UISpecialFrames, name)
     end
+    -- No buttons along the bottom: the dark inner panel stretches over the template's button strip (HealKit
+    -- Config.lua:805-810).
+    pcall(function()
+      frame.Inset:ClearAllPoints()
+      frame.Inset:SetPoint("TOPLEFT", 4, -60)
+      frame.Inset:SetPoint("BOTTOMRIGHT", -6, 4)
+    end)
   else
+    if ok and type(made) == "table" then
+      Window.Try(made, "Hide")
+    end
     Window.templates.ButtonFrameTemplate = "fallback"
     frame = Window.Shell(name, width, height, title, spotKey, settings)
   end

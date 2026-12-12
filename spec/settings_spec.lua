@@ -136,7 +136,7 @@ describe("the Spells page", function()
     toggle(spellRow("judgement").check, false)
     assert.is_true(ns().Icons.shown.judgement)
     assert.are.equal("SecureActionButtonTemplate", widget("judgement").holder.template)
-    assert.are.equal("In combat: 1 changes wait for the end of combat (hide Judgement).", LightwellSettings.pending.text)
+    assert.are.equal("In combat: 1 change waits for the end of combat (hide Judgement).", LightwellSettings.pending.text)
     assert.is_true(panel().pages.spells.showAll.clock:IsShown(), "the clock mark")
     leaveCombat()
     assert.is_nil(ns().Icons.shown.judgement)
@@ -459,5 +459,82 @@ describe("the window on the client's own templates", function()
     assert.matches("Settings templates: ButtonFrameTemplate yes, PanelTopTabButtonTemplate yes, MinimalSliderWithSteppersTemplate yes",
       text, 1, true)
     assert.are.same({}, Harness.World().blocked)
+  end)
+end)
+
+describe("settings review fixes (Fable R4B M3)", function()
+  it("never re-anchors the handle under the cursor while it is dragged (B2)", function()
+    Harness.Login()
+    Harness.Slash("/lw unlock")
+    local handle = LightwellHandle
+    handle.scripts.OnDragStart(handle)
+    local before = #handle.points
+    handle.points = { { "TOPLEFT", UIParent, "TOPLEFT", 400, -300 } }
+    Harness.Fire("SPELL_UPDATE_COOLDOWN")
+    Harness.Advance(0.5)
+    assert.are.same({ "TOPLEFT", UIParent, "TOPLEFT", 400, -300 }, { handle:GetPoint(1) }, "a redraw left the drag alone")
+    assert.is_true(before >= 1)
+  end)
+
+  it("scrolls the Display and Layout pages, which are taller than the window (B1)", function()
+    Harness.Login()
+    open("display")
+    assert.are.equal("ScrollFrame", ns().Panel.pages.display.parent.kind)
+    assert.is_true(ns().Panel.pages.display.height > 308)
+    assert.are.equal("ScrollFrame", ns().Panel.pages.layout.parent.kind)
+  end)
+
+  it("never writes a value back when a native slider is set from the save (W2)", function()
+    Harness.Login(function(world)
+      world.nativeTemplates = true
+    end)
+    Harness.Slash("/lw scale 0.83")
+    open("display")
+    open("spells")
+    open("display")
+    assert.are.equal(0.83, LightwellDB.shared.scale)
+  end)
+
+  it("nudges the position 10 u with the arrows on the Layout page", function()
+    Harness.Login()
+    open("layout")
+    local nudges = {}
+    for _, child in ipairs(ns().Panel.pages.layout.children) do
+      if child.label ~= nil and (child.label.text == ">" or child.label.text == "^") then
+        nudges[child.label.text] = child
+      end
+    end
+    click(nudges[">"])
+    click(nudges["^"])
+    assert.are.same({ x = 10, y = -90 }, LightwellDB.shared.icons)
+    assert.are.equal("Position: X 10, Y -90", ns().Panel.pages.layout.position.text)
+  end)
+
+  it("asks a second click before copying the shared profile over a spec's", function()
+    Harness.Login()
+    open("profiles")
+    toggle(ns().Panel.pages.profiles.perSpec, true)
+    Harness.Slash("/lw fade 0.9")
+    click(ns().Panel.pages.profiles.copy)
+    assert.are.equal(0.9, LightwellDB.specs.prot.fade, "one click only asks")
+    click(ns().Panel.pages.profiles.copy)
+    assert.are.equal(0.4, LightwellDB.specs.prot.fade)
+  end)
+
+  it("reports a window that could not be built once, and builds no second one", function()
+    Harness.Login()
+    ns().Window.Settings = function()
+      error("template exploded")
+    end
+    Harness.Slash("/lw")
+    Harness.Slash("/lw")
+    assert.is_not_nil(Harness.HudRow("The settings window could not be built: "))
+    assert.matches("template exploded", ns().Report.Text(), 1, true)
+  end)
+
+  it("says Already locked when there is nothing to lock", function()
+    Harness.Login()
+    Harness.Slash("/lw lock")
+    assert.is_not_nil(Harness.HudRow("Already locked"))
   end)
 end)
