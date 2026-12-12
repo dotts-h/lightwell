@@ -547,6 +547,254 @@ A second Fable run on the revised draft answered **GO**, with no new blocker. It
 
 A third set of runs reviewed the clear-zone, fade and scale sections added after Horia's "too in the way of my mouse". The first answered NO-GO: icons could outgrow their pitch and overlap, the user scale was not frozen, several writers set the same alpha, and a 0.2-alpha button stayed clickable. The second answered NO-GO on a related overlap between groups (flank columns growing into the Strike strip). I closed that whole class by construction: pitch = icon + 4 u, the strip below every flank slot, and the trackers outside both. The third answered **GO**, and its remaining warnings are applied (slots not icons, the downward fit scan, one rule for the strip's top).
 
+Two more runs reviewed the [Settings panel](#settings-panel) before its mockups were drawn. The first answered NO-GO with four blockers: a spec override of `false` lost by the read, no legal place for the drag handle, an applied record that missed the new layout settings, and placements the fit could not solve. All four are fixed above. The second answered **GO**. Its warnings led to the biggest change: sparse per-spec overrides were replaced by full profiles, which removed a hidden edit scope, forked tables and an unclear reset. The full verdicts are in `_report/FABLE-R4-SETTINGS-VERDICTS.md` (not committed).
+
+## Settings panel
+
+Horia saw the round 4 mockups and asked for "a menu settings for this". The panel turns the open questions of this design into settings. You can hide spells you never press, choose the fade, size and spread the HUD, put each group left, right or under your feet, size the clear zone, and drag the HUD. Settings are saved per character, with an optional profile per spec.
+
+### Where it lives
+
+`/lw` opens **Lightwell's own window**. The game's Options > AddOns list gets a short **Lightwell** entry with an **Open Lightwell settings** button, the way Shapeledge does it (`_ref/forever-druid-hud/Shapeledge/Window.lua:980-994`).
+
+The whole panel does not go inside the game's Settings window, for two reasons.
+
+- The Settings window covers the middle of the screen, so you could not watch the HUD change while you drag a slider. Lightwell's window can be dragged aside, and the HUD under it is the live preview.
+- Huntledge found that "the game blocks its options panel for an addon in combat" and refuses to open it there (`_ref/forever-hunter-hud/Huntledge/Panel.lua:357-360`). Lightwell's own window is a plain frame, so it opens in combat too and shows what waits.
+
+The AddOns entry's button shows Lightwell's window at the `DIALOG` strata with `SetToplevel(true)` and `Raise()`, as HealKit's window does (`Config.lua:785-790`), and leaves the game's Settings window open. Whether that puts it in front of the game's Settings window on Forever is **UNVERIFIED-IN-CLIENT**. The smoke checklist gets the line "Options > AddOns > Lightwell > Open: the Lightwell window shows in front". If it opens behind, you close the game's Settings window yourself. Lightwell does not close it by code: no reference calls `HideUIPanel(SettingsPanel)`, and `pcall` would hide an error but not taint (Fable R4 settings 2, W9). In combat the game's Settings window cannot show an addon page anyway.
+
+The window is 440 x 460 u (619 x 647 px at 1920x1080). It first opens on the left, top left corner at (14, 230) px. There it covers the chat and the left groups, and its right edge stays 12 px left of the clear zone at the default spread (Fable R4 settings 2, W2). With the zoom spread the zone grows and can reach under the window. It remembers where you drag it (`settingsWindow` spot).
+
+The window copies HealKit's, because HealKit is the published Forever addon that shows what the client's templates look like.
+
+| Part | Template or call | Evidence on this client | Fallback |
+|---|---|---|---|
+| Window | `CreateFrame("Frame", "LightwellSettings", UIParent, "ButtonFrameTemplate")`, `SetTitle`, `SetPortraitToAsset`, the `Inset` stretched down over the empty button strip | HealKit `Config.lua:781-813` ("on Forever it comes with the copper frame art, title bar, close button and the round portrait"), `Welcome.lua:65-81`, `Debug.lua:1127` | Lightwell's own `Window.Shell` (`Lightwell/Window.lua:71`) |
+| Close | the template's X, with `onCloseCallback` doing a plain `Hide()` | HealKit `Config.lua:782-784`: Blizzard's `HideUIPanel` path "an addon window may not drive in combat" | |
+| Escape closes | `tinsert(UISpecialFrames, "LightwellSettings")` | HealKit `Config.lua:793`; Moonwell `Window.lua:166-167` | |
+| Drag the window | `RegisterForDrag("LeftButton")`, `StartMoving`, `StopMovingOrSizing`, `SetClampedToScreen(true)`, `SetToplevel(true)` | HealKit `Config.lua:787-817` | |
+| Page tabs | `PanelTopTabButtonTemplate` with `PanelTemplates_SelectTab`, `PanelTemplates_DeselectTab`, `PanelTemplates_TabResize`, all in `pcall` | HealKit `Config.lua:909-924`, `LayoutTab.lua:893-904`, `AboutTab.lua:1479-1495` | a `UIPanelButtonTemplate` button per page, lit with `LockHighlight` (HealKit `Config.lua:926-928`, `:911`) |
+| Check boxes | `UICheckButtonTemplate` | HealKit `BuffsTab.lua:9`, `CooldownsTab.lua:179`; Moonwell `Settings.lua:386`; Lightwell `Options.lua:34` | |
+| Buttons | `UIPanelButtonTemplate` | Moonwell `Settings.lua:390`; HealKit `Config.lua:926` | |
+| Sliders | `MinimalSliderWithSteppersTemplate`, `slider:Init(value, min, max, steps, { [MinimalSliderWithSteppersMixin.Label.Right] = formatter })`, `RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, ...)`, in `pcall` | HealKit `BuffsTab.lua:663-677`, `IconsTab.lua:315-326`, `LayoutTab.lua:560-576` | today's `-` and `+` stepper (`Lightwell/Options.lua:46-70`) |
+| Long list | `UIPanelScrollFrameTemplate` | Huntledge `Panel.lua:310`, `Window.lua:232` | |
+| Fonts | `GameFontNormal` (gold headers), `GameFontHighlight` (white rows), `GameFontNormalSmall`, `GameFontHighlightSmall`, `GameFontDisable` (dimmed) | HealKit `BuffsTab.lua:660`, `EditMode.lua:112`; Lightwell `Options.lua:36` | |
+| Choices | **No drop-down.** Each choice of 2 or 3 is a row of `UIPanelButtonTemplate` buttons, the picked one lit (`LockHighlight`) | HealKit wrote its own drop-down from plain frames "so opening, picking and closing run none of the game's shared menu code: it works the same in a fight" (`HealKit/Dropdown.lua:1-3`). No reference uses `UIDropDownMenu` on this client. | |
+| HUD drag handle | a plain frame with the tooltip backdrop, `EnableMouse(true)`, `RegisterForDrag("LeftButton")`, `StartMoving` on drag start, save on drag stop | Moonwell `Movers.lua:137-149` (`Kit.Panel(UIParent, "TooltipDefaultLayout", ...)`); HealKit `EditMode.lua:100-125` (a selection box that says `HUD_EDIT_MODE_INSTRUCTIONS_CLICK_TO_EDIT`) | |
+
+### Settings API evidence
+
+"Reference use" means a reference addon in `_ref/` calls it on Forever 1.60.1 (`## Interface: 16001`, as in `HealKit.toc:1` and `Lightwell.toc:1`). **UNVERIFIED-IN-CLIENT** means no reference calls it. The design never depends on an unverified call. Each one gets a probe in `/lw report`.
+
+| API | Use | Evidence | Status |
+|---|---|---|---|
+| `Settings.RegisterCanvasLayoutCategory(frame, name)` | the Options > AddOns entry | Moonwell `Settings.lua:465-475`; Huntledge `Panel.lua:347-353`; Shapeledge `Window.lua:980-994`. All three check that it exists first. | reference use |
+| `Settings.RegisterAddOnCategory(category)` | the same | the same lines | reference use |
+| `Settings.OpenToCategory(id)` | not used. The AddOns entry is a button that opens Lightwell's window. | Huntledge `Panel.lua:361-370`, in `pcall`, refused in combat | reference use, not needed |
+| `InterfaceOptions_AddCategory(panel)` | not used | No reference calls it. Every reference uses the `Settings` calls above. | **UNVERIFIED-IN-CLIENT**, probe only |
+| `InterfaceOptionsFrame_OpenToCategory` | not used | No reference calls it. | **UNVERIFIED-IN-CLIENT**, probe only |
+| `GetActiveTalentGroup()`, `GetNumTalentGroups()` | probe only: does Forever have dual spec | No reference calls them. Moonwell only lists `ACTIVE_TALENT_GROUP_CHANGED` as a candidate event to watch (`Moonwell/Text.lua:1181`), and its specs cover the client refusing it (`spec/mode_spec.lua:257-260`). | **UNVERIFIED-IN-CLIENT**, probe only |
+| `C_ClassTalents.GetActiveConfigID()`, `C_Traits.GetConfigInfo`, `GetGroupDisplayInfoByTreeID`, `GetGroupCurrencyInfo` | the spec choice that picks the profile | Lightwell `Read.lua:311-345` today; Moonwell `docs/macros.md:27-32` | reference use |
+| `PLAYER_TALENT_UPDATE`, `TRAIT_CONFIG_UPDATED` | re-pick the spec, then the profile | Lightwell `Core.lua:42-43`; Shapeledge `Shell.lua:764` | reference use |
+| `InCombatLockdown()`, `PLAYER_REGEN_DISABLED`, `PLAYER_REGEN_ENABLED` | the combat note, the pending line, applying after combat | HealKit `Config.lua:1400-1417`; Lightwell `Core.lua:234-238` | reference use |
+
+**Probe lines in `/lw report`**, in a new **Settings** section:
+
+```
+Settings API: Settings.RegisterCanvasLayoutCategory yes|missing, Settings.RegisterAddOnCategory yes|missing, Settings.OpenToCategory yes|missing, InterfaceOptions_AddCategory yes|missing, InterfaceOptionsFrame_OpenToCategory yes|missing; AddOns entry: on|missing|refused
+Settings templates: ButtonFrameTemplate yes|fallback, PanelTopTabButtonTemplate yes|fallback, MinimalSliderWithSteppersTemplate yes|fallback, UICheckButtonTemplate yes|fallback, UIPanelScrollFrameTemplate yes|fallback
+Talent groups: GetActiveTalentGroup missing|1, GetNumTalentGroups missing|2, ACTIVE_TALENT_GROUP_CHANGED ok|refused; spec prot (talents 0/3/10); profile in use shared|prot|holy
+Settings: locked|unlocked, waiting for end of combat: none|Icon scale, Heals placement, hide Seal of Justice
+```
+
+The `ACTIVE_TALENT_GROUP_CHANGED` answer comes from one `pcall(frame.RegisterEvent, ...)` at load, on Lightwell's event frame, like every other event (`Core.lua:262-272`) (Fable R4 settings 2, N6). A template is `yes` when its `pcall(CreateFrame, ...)` returned a frame with the parts the code uses (HealKit's test, `Tabs.lua:10-11`), else `fallback`. The answer is kept from the window's own build. `/lw report` creates no frame to find it out (Fable R4 settings N2). Before the window was first opened, the line says `not built yet`.
+
+### Pages
+
+The window has four tabs: **Spells**, **Display**, **Layout** and **Profiles**. The top right of every page names the profile you are changing: `Profile: shared` or `Profile: Holy`. It is always the profile in use, so every control shows the value the HUD uses, and every change shows on the HUD (Fable R4 settings 2, W5). While a change waits for the end of combat a red line sits under the tabs: `In combat: 2 changes wait for the end of combat (Icon size, Heals placement).`
+
+A button that cannot act right now (a full side, **Unlock** in combat) stays enabled but dimmed. A click on it does nothing except write the reason in the status line at the bottom of the page: `Left holds three groups`. A greyed button would get no tooltip, because a disabled button gets no `OnEnter` unless `SetMotionScriptsWhileDisabled` is called, and no reference calls it (Fable R4 settings 2, W8).
+
+The window and its pages use no protected template, so the first build can happen in combat (Fable R4 settings 2, N4).
+
+**Spells.** One check box per spell family you know, under the four group headers. Utilities shows its two strips, **Strike** and **Guard**, as sub-headers. Each row has the icon, the name and the rank (`Holy Light (rank 2)`). A box you clear hides that family's icon. The key is the family id, so the choice holds for every rank, and a new rank of a hidden spell stays hidden. A spell you learn later starts shown. A **Show all** button clears every hide. The list scrolls at level 60. Spells with no group (Sense Undead) are not listed. Hiding takes the slot away and the group closes up, so it is a layout change.
+
+**Display.**
+
+- *Out-of-combat opacity*: a slider from 30% to 100% in 5% steps, default 40%. The 100% end reads **No fade**.
+- *Icon size*: 70% to 140% in 5% steps, default 100%. It is `/lw scale`.
+- *Show group labels*: on by default. Labels only ever show out of combat.
+- *Grow and spread with the camera zoom*: on by default. It is `/lw zoom`.
+- *Left-click on an icon casts*: on by default. It is `/lw click`.
+- Below a divider, the round 3 options move here unchanged: a check box per feature (`Lightwell/Features.lua`), the text panel, the Oath sound, and the number steppers (`Options.NUMBERS`), now sliders.
+
+Out of combat, a slider being dragged relayouts at most every 0.2 s, the same coalesce as the spellbook walk (Fable R4 settings N3). The coalesce is trailing, so the last value always lands (Fable R4 settings 2, N2).
+
+**Layout.**
+
+- *Where each group goes*: one row per group (Auras, Buffs, Heals, Utilities Strike, Utilities Guard), each with three buttons **Left**, **Right**, **Under**. Defaults: Auras left, Buffs left, Heals right, Strike under, Guard right. Holy players can put Heals under the feet and Strike on the right. Under the rows, one line per side says what fits: `Under: Strike 8 of 8, then Heals 6 of 8`. When a group has more icons than room, the line says so in orange: `Under: Buffs 12 of 8, 4 spells not shown` (Fable R4 settings N4).
+- *Space between groups*: 8 to 48 u in steps of 4, default 20 (the `GROUP_GAP`).
+- *Clear zone size*: 80% to 130% in 5% steps, default 100%. It scales the 448 x 390 u zone around the feet point before the zoom spread multiplies it.
+- *Position*: the X and Y of the feet point, with **Unlock to drag** and **Center** buttons. It is `/lw move`.
+- **Reset layout** puts every setting on this page back to its default. A second click within 3 s confirms, so no `StaticPopup` is needed.
+- The note at the bottom: *Layout changes apply out of combat. Made in a fight, they are saved and apply when it ends.*
+
+**Profiles.**
+
+- *Use a separate profile for each spec*: off by default. Off, every spec uses the **shared** profile. Turning it on gives each spec its own full profile, a copy of the shared one made the first time. From then on, what you change is saved in the profile of the spec you are in. Turning it off goes back to the shared profile and keeps the spec profiles for later.
+- *Spec*: three buttons **Auto**, **Protection**, **Holy**, plus how it was decided: `Auto: Protection (talents 0/3/10)`. It is `/lw layout`, renamed `/lw spec`.
+- **Copy the shared profile into this spec**: start this spec over from the shared settings.
+- **Reset this profile**, with the same two-click confirm: every setting of the profile in use goes back to its default.
+- The probe answer, in plain words: `Dual spec on this client: not found (GetActiveTalentGroup missing)`.
+- A note when **Auto** is picked and profiles are on: `While you level, a talent point can change the spec Auto picks, and with it the profile. Pick Protection or Holy to keep one.` (Fable R4 settings N6).
+
+### How the groups are placed when you move them
+
+The planner in [Where each group sits](#where-each-group-sits) keeps its rules. Placement only changes which groups sit on each side and in which order.
+
+1. **Inner to outer** on each side follows one fixed priority: Strike, Heals, Buffs, Guard, Auras. The defaults come out as today: Buffs inside Auras on the left, Heals inside Guard on the right.
+2. **A flank group** fills columns of 5, outward, as today. Its column capacity is Auras 2, Buffs 3, Heals 2, Guard 3 and Strike 3.
+3. **Each side holds at most three groups** (Fable R4 settings B4). The **Left** or **Right** button of a fourth group is dimmed, and a click on it writes `Left holds three groups` in the status line. Three groups on a side are at most 9 columns (Buffs, Guard and Strike), which fits the safe box at the smallest fit state: 9 x 26.4 u + 2 x 8 u = 254 u, inside the 296 u between the 80% zone's edge and the safe box.
+4. **Under** holds at most two groups and two lines of 8. One group under takes both lines. Two groups under take one line each, the higher priority on top. The **Under** button of a third group is dimmed, and a click on it writes `Under holds two groups`. A group with more icons than its lines shows the `+N` marker, as in [Growth](#growth-slot-order-direction-empty-slots-and-overflow).
+5. **The trackers** sit on the Under strip's first line. They start 8 u right of whichever is furthest right: the zone's right edge, or the end of either Under line (Fable R4 settings 2, W10). With nothing under, the strip still has its nominal top edge (the lower of 8 u below the zone and 4 u below the lowest flank slot), and the trackers start 8 u right of the zone (Fable R4 settings W3). A planner spec covers one group under, two groups under with lines of different lengths, and none.
+6. **The fit** gives way in this order, each scanned down in steps and placed again at each step: the zoom spread down to 1, the space between groups down to 8 u, the zoom scale down to 1, the icon size down to 0.7, and last the clear zone size down to 80%. The zone goes last because it is what keeps your clicks free. The report names each one that gave way: `Fit: space between groups 48 does not fit, used 28`. If nothing fits (a large position offset), the existing last resort holds. The HUD is drawn at the smallest state, and the report says `move the HUD`.
+7. **A hand-edited `place` table** is checked key by key. An unknown value takes that group's default. When more groups ask for a side than it holds, the lowest-priority ones go back to their default side, and if that side is full too, to the first side with room in the order Right, Left, Under (Fable R4 settings W6). Each move gets a report line, `Placement: Heals asked Under, Under holds two groups, used Right`. It is not printed in chat, per the hard rules (Fable R4 settings 2, N5).
+
+### Combat rules
+
+The panel itself is plain frames: check boxes, sliders, buttons and font strings, with no secure template. Showing and hiding it, and clicking in it, is allowed in combat.
+
+**Which wins, stepping aside or opening in combat** (Fable R4 settings W10). Both, for different cases. A window that is open when a fight starts steps aside, as HealKit's does (`HealKit/Config.lua:1402-1414`), and comes back when the fight ends unless you closed it or opened it again meanwhile. Typing `/lw` during a fight is your own choice, so the window opens there, at its saved spot, with the red combat line. It takes the mouse wherever it sits, and that is the one exception to "no Lightwell frame in the clear zone". It holds only while you choose to have the window open. The stepped-aside window comes back after `Lockdown.Flush` has run, so its pending line is already clear (Fable R4 settings 2, N3).
+
+**The applied record grows** (Fable R4 settings B3). The freeze in [Combat lockdown](#combat-lockdown) now also saves the layout settings it used: `hidden`, `place`, `gap`, `zone`, `scale`, `zoom`, `click`, `icons` (the position), and which profile was in use with `perSpec`, `pin` and the spec. In combat the planner, the painter, the labels, the `+N` markers and the trackers read these only from the record, never from `LightwellDB`. The fade and the features read the profile named in the record too, so a profile change made in combat touches nothing until the fight ends. So a spell you hide in a fight keeps its icon, its art and its button until the fight ends. Its art never vanishes from a button that still casts. The pending line is the difference between the saved settings and the record. A change you undo in the fight leaves the line by itself.
+
+Every change is saved at once. What decides when you see it is the kind of frame it touches.
+
+| Change | In combat | Why |
+|---|---|---|
+| Out-of-combat opacity | applies at once | It only feeds `targetAlpha`, which sets the alpha of plain child frames (each icon's drawing frame, labels, markers, trackers), never a button or the root. See [Fade rules](#fade-rules). In combat the HUD is at full opacity anyway. |
+| Group labels | applies at once | They are `FontString`s on the mouse-off root. Hiding one is allowed in combat. |
+| Feature check boxes, text panel, sound, numbers | applies at once, for paint-only features | Each feature row gets `kind = "paint"` or `kind = "layout"` (Fable R4 settings W7). A paint feature changes borders, timers, text rows or a tracker. Trackers have fixed slots that the fit always reserves and are plain frames, so they may show in combat (rule 4 of [Combat lockdown](#combat-lockdown)). No feature adds or removes a button in round 4. One that ever does is `layout` and waits. A spec asserts the kind of every feature. |
+| Show or hide a spell | **after combat** | Hiding takes the slot away and repacks the group, which is `SetPoint` on secure buttons. Hiding only the art would leave an invisible button that still casts on a click, which the design forbids. A hidden button cannot be hidden in combat either. |
+| Icon size, space between groups, clear zone size, group placement, position | **after combat** | `SetScale` and `SetPoint` on the buttons and their parent. They go into the `layout` job (`Lockdown.Run`), as `/lw scale` does. |
+| Camera zoom follow, left-click casts | **after combat** | A relayout, and `EnableMouse` on the buttons, as `/lw zoom` and `/lw click` do today (`Core.lua:355-374`). |
+| Spec profile switch | **after combat, whole** | The whole switch waits for `PLAYER_REGEN_ENABLED`, fade and features included, so two profiles are never mixed in one fight (Fable R4 settings W4). The design does not assume a spec cannot change in combat. A talent event in combat waits the same way. |
+| Profile operations: the per-spec check box, the Spec buttons, **Copy the shared profile into this spec**, **Reset this profile**, **Reset layout**, `/lw reset`, `/lw spec` | **refused** | Each one changes many keys at once, the fade and the layout together. Doing half now and half later would mix two profiles in one fight (Fable R4 settings 2, W4). The click writes `Not in combat` in the status line, and the slash command replies the same. |
+| Unlock | **refused** | It is dimmed in combat, and a click writes `Not in combat`, as Huntledge's lock row says (`Huntledge/Panel.lua:291-298`). |
+
+**The pending line.** A change that has to wait is listed in the red line at the top of the panel, and the control gets a small clock mark with the tooltip `Applies when combat ends`. On `PLAYER_REGEN_ENABLED` the queued `layout` job runs once (`Lockdown.Flush`, last write wins), and the line and the marks clear. A control dragged several times in combat queues one job, not several.
+
+### Lock, unlock and the mouse
+
+The HUD is **locked** at every login. The lock state is not saved, as Moonwell drops its old `locked` field (`Moonwell/Settings.lua:504`).
+
+- **Locked.** Only the icon buttons take the mouse, and only the left button casts (round 3). Labels, markers, trackers and the root stay click-through, and the clear zone holds no frame.
+- **Unlock and lock touch no secure frame** (Fable R4 settings W1). The buttons keep their mouse and still cast while unlocked. So locking needs no `EnableMouse` call, and it can happen in combat.
+- **Unlocked** (out of combat only, from the panel or `/lw unlock`). Each group gets a thin gold outline, and the clear zone gets a dashed blue one. They are edge textures, four thin lines per box, on a mouse-off overlay frame. No frame spans the zone (Fable R4 settings W11). The HUD's fade factor is held at 1 while unlocked, so the outlines and icons are easy to read (Fable R4 settings N5).
+- **The handle** is the one new frame that takes the mouse. It is a 150 x 22 u bar that reads `Drag to move · right-click: lock`. It is placed from the zone alone, never from the groups (Fable R4 settings B2, and settings 2 W1). Its top edge is level with the zone's top edge, and its right edge is 8 u left of the zone's left edge. Every flank slot is lower than that: the flank top is 150 u times the spread, and the zone top is 330 u times the spread, so the handle's 22 u always clear the top slot and its label by more than 100 u. It sits the same way when every flank group is empty or hidden. A planner spec asserts, at every scale, spread, zone size and placement, and with all flank groups empty, that the handle's box overlaps no slot, no label and not the zone.
+- **Dragging** uses `StartMoving` on the handle. The outlines are anchored to the handle, so they follow it (Fable R4 settings 2, W3). On drag stop the new feet offset is saved from the handle's position, the handle is anchored again from the saved offset (`ClearAllPoints`, then `SetPoint`, and `SetUserPlaced(false)` when the call exists), and the `layout` job places the HUD there at once. The handle is clamped to the screen. Neither the handle nor the outlines is a parent of a button, so a drag never moves a secure frame by hand. There is no keyboard nudge: a keyboard-enabled frame swallows movement keys (Fable R4 settings W8). For a fine move, use the X and Y on the Layout page or `/lw move`.
+- **The window steps aside while unlocked** (Fable R4 settings 2, W2). **Unlock to drag** hides the settings window, so it never covers the handle or the HUD you are moving. Locking, from a right-click on the handle, `/lw lock` or combat, shows it again at its spot.
+- **Combat starts while unlocked.** The HUD locks at once. The handle and outlines are plain frames, so hiding them is allowed in combat. A drag in progress is cancelled, and the handle goes back to the position from before that drag (Fable R4 settings W2).
+- **The window** is the only other Lightwell frame that takes the mouse, and only while it is shown. The mouse lint gets the same allow-list entries Moonwell has for its settings panel (`_ref/forever-priest-hud/tools/mouse_lint.lua:93-96`), and one entry for the handle. It also checks that no mouse-enabled frame, except the window, overlaps the zone.
+
+### Data: what is saved, defaults and ranges
+
+`LightwellDB` stays per character (`## SavedVariablesPerCharacter: LightwellDB`, `Lightwell.toc`). The schema goes from 2 to 3.
+
+```lua
+LightwellDB = {
+  schema = 3,
+  shared = {                    -- the profile every spec uses while perSpec is off
+    hidden = { },               -- family id -> true; absent means shown
+    fade = 0.4, scale = 1, labels = true, zoom = true, click = true,
+    gap = 20, zone = 1,
+    place = { auras = "left", buffs = "left", heals = "right", strike = "under", guard = "right" },
+    icons = { x = 0, y = -100 },
+    features = { }, text = false, sound = false,
+    oathWarnMinutes = 5, fightMinutes = 8, illuminationRefundPct = 50, sanctifiedMaxPct = 60,
+    warnShort = 10, warnLong = 60,
+  },
+  perSpec = false,              -- "Use a separate profile for each spec"
+  specs = { prot = nil, holy = nil },  -- full profiles, each copied from shared when first needed
+  pin = "auto",                 -- "auto" | "prot" | "holy" (was `layout`)
+  tankName = nil,
+  textPanel = { x = 0, y = -160 },     -- the v1 text panel's spot (was `hud`)
+  reportWindow = { x = 0, y = 40 },    -- the report window's spot (was `report`)
+  settingsWindow = { point = "TOPLEFT", relative = "TOPLEFT", x = 10, y = -164 },  -- new
+}
+```
+
+The feet offset `icons` is a profile key, so a spec can have its own position. The window spots stay outside the profiles. The round 3 `options` spot is dropped with its window (Fable R4 settings W12).
+
+**One profile in use, never a mix.** The first draft layered sparse spec overrides on a base. Fable's two reviews found four problems in that model: a `false` override lost by an `and`/`or` read, a hidden "which layer am I editing" state, tables forked by a first write, and two reset buttons that did the same thing (Fable R4 settings B1, W5, W6, and settings 2 W5 to W7). Full profiles remove all four.
+
+- **The profile in use** is `specs[spec]` while `perSpec` is on, else `shared`. `spec` is Lightwell's spec choice (below).
+- **Reading a value** reads the profile in use only. A key that is missing, of the wrong type or out of range gives its default, clamped as `Options.NUMBERS` does today. So a hand-edited value cannot break the planner, and a key added in a later version reads its default. A `false` is a value like any other.
+- **Writing a value** writes the profile in use. The panel, `/lw scale`, `/lw fade`, `/lw move`, `/lw zoom`, `/lw click` and `/lw set` all write there. Each slash reply names it: `Icon size 1.20 (Holy profile)`.
+- **Turning `perSpec` on** copies `shared` into each spec that has no profile yet, as a deep copy. Turning it off leaves `specs` alone.
+- **At load**, `shared` and `specs` are rebuilt as tables when a hand edit broke them, and a spec entry that is not a table becomes `nil` (Fable R4 settings 2, N1).
+
+**Migration** (Fable R4 settings W12). It runs at load when `shared` is missing, so it runs once and running it again changes nothing. A missing `schema`, 1 or 2 all take the same path:
+
+1. Every round 3 profile key found at the top level (`fade`, `scale`, `zoom`, `click`, `icons`, `features`, `text`, `sound` and the six numbers) moves into `shared`, and is removed from the top level.
+2. `layout` becomes `pin`. Any value other than `prot` or `holy` becomes `auto`.
+3. `hud` becomes `textPanel`, `report` becomes `reportWindow`, and `options` is removed.
+4. `schema = 3`.
+
+So Horia's level 13 settings survive the update.
+
+| Key | Default | Range or values | Control |
+|---|---|---|---|
+| `hidden[id]` | absent (shown) | `true` or absent | Spells page check box |
+| `fade` | 0.40 | 0.30 to 1.00, step 0.05; 1.00 = no fade | Display slider, `/lw fade` |
+| `scale` | 1.00 | 0.70 to 1.40, step 0.05 | Display slider, `/lw scale` |
+| `labels` | on | on, off | Display check box |
+| `zoom` | on | on, off | Display check box, `/lw zoom` |
+| `click` | on | on, off | Display check box, `/lw click` |
+| `gap` | 20 u | 8 to 48 u, step 4 | Layout slider |
+| `zone` | 1.00 | 0.80 to 1.30, step 0.05 | Layout slider |
+| `place.<group>` | as above | `left`, `right`, `under`; at most three groups on a side and two under | Layout buttons |
+| `icons.x`, `icons.y` | 0, -100 | -600 to 600, -380 to 380 | Layout drag and X/Y, `/lw move` |
+| `perSpec` | off | on, off | Profiles check box |
+| `pin` | `auto` | `auto`, `prot`, `holy` | Profiles buttons, `/lw spec` |
+| features, text, sound and the six numbers | as today (`Core.DEFAULTS`) | as today (`Options.NUMBERS`) | Display, `/lw set`, `/lw text`, `/lw sound` |
+
+**Spec profiles and dual spec.** The profile follows Lightwell's spec choice (`Layout.Choose`: the pin, then the talent points, then the spells), not a talent group. If Forever has dual spec, swapping specs changes the talent points, `PLAYER_TALENT_UPDATE` or `TRAIT_CONFIG_UPDATED` fires, the spec is chosen again and the profile follows. If it has no dual spec, a respec at the trainer does the same. Either way nothing depends on `GetActiveTalentGroup`, which no reference calls. The probe line says whether it exists.
+
+### The slash commands
+
+| Command | Now | Why |
+|---|---|---|
+| `/lw` | opens the settings window | Horia asked for a menu. Today it opens the report. |
+| `/lw report` | kept: the report window | Its Copy button is how problems come back. |
+| `/lw options` | kept as another name for `/lw` | The round 3 options window is gone; its contents are on the Display page. |
+| `/lw unlock`, `/lw lock` | new | Drag mode, out of combat only. |
+| `/lw move <x> <y>`, `/lw move text <x> <y>` | kept | Exact numbers, and the text panel has no handle. |
+| `/lw scale <0.7-1.4>`, `/lw fade <0.3-1>\|off` | kept (round 4) | Same keys as the sliders. |
+| `/lw zoom on\|off`, `/lw click on\|off` | kept | Same keys as the check boxes. |
+| `/lw spec auto\|prot\|holy` | renamed from `/lw layout`, which stays as another name | The two hand-made layouts are gone in round 4, so the word now names the spec pin. |
+| `/lw set <name> <n>`, `/lw text on\|off`, `/lw sound on\|off`, `/lw tank [name\|clear]` | kept | Unchanged. |
+| `/lw reset` | kept: resets the profile in use, like **Reset this profile**, with no confirm; refused in combat | Typed on purpose. |
+| `/lw hide <spell>`, `/lw show <spell>` | **not added** | The Spells page replaces them. They were only an open question. |
+
+### Mockups
+
+| Image | What it shows |
+|---|---|
+| ![The settings panel over the game](mockups/06-settings-panel-over-game.png) | The window on the Layout page, over the level 60 Holy HUD with Heals under the feet |
+| ![Spells page](mockups/06-settings-page-spells.png) | Spells: level 30 Protection, Seal of Justice and Turn Undead hidden |
+| ![Display page](mockups/06-settings-page-display.png) | Display: opacity at 40%, the round 3 options below |
+| ![Layout page](mockups/06-settings-page-layout.png) | Layout, in combat: the red pending line and the clock marks |
+| ![Profiles page](mockups/06-settings-page-profiles.png) | Profiles: separate per spec on, the Holy profile in use |
+| ![Unlocked HUD](mockups/06-settings-unlocked-drag.png) | Unlocked, level 30 Protection: the group outlines, the zone outline and the drag handle beside the zone's top left corner |
+
+### Open questions for Horia
+
+1. **Where the window opens.** It first opens on the left, over the chat and your Auras, and remembers where you drag it. Would you rather it opened on the right, over Heals and Guard?
+2. **Spec profiles.** They are off by default, so Protection and Holy share one set of settings. Would you rather they start separate, so moving Heals under your feet as Holy never moves anything as Protection?
+3. **The fade slider.** It stops at 30%, so nothing you can click is ever fainter than that. Do you want it to go lower?
+
 ## Hard rules kept
 
 - Blizzard-allowed APIs only. Everything in the API table is a read. The only protected calls are the round 3 secure-button attributes.
@@ -562,3 +810,5 @@ A third set of runs reviewed the clear-zone, fade and scale sections added after
 3. **Holy at 60.** This design gives both specs one geometry, with the attack spells under your feet. As a Holy healer, would you rather have Heals under your feet and the Strike strip on the right?
 
 Each default above is what this document specifies. A one-word answer to any of them changes only data in `Families.lua` or one setting.
+
+The [Settings panel](#settings-panel) now turns all three into settings: the Spells page hides spells, the Display page sets the fade, and the Layout page puts Heals under your feet. Its own open questions are at the end of that section.

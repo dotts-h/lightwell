@@ -1,0 +1,23 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lightwell settings: the HUD unlocked</title>
+<link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="settings.css"></head>
+<body>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
+<script src="hud.js"></script>
+<script src="settings.js"></script>
+<script>
+const config = {"title": "Unlocked: drag the handle to move the HUD", "level": 30, "hp": 1, "mp": 1, "fade": 1, "known": [{"id": "devotion"}, {"id": "retribution", "dim": true}, {"id": "concentration", "dim": true}, {"id": "shadowResistance", "dim": true}, {"id": "sealRighteousness", "dim": true}, {"id": "sealCrusader", "dim": true}, {"id": "sealFury", "timer": "18"}, {"id": "sealLight", "dim": true}, {"id": "righteousFury", "timer": "21m"}, {"id": "might", "dim": true}, {"id": "wisdom", "dim": true}, {"id": "kings", "timer": "4:30"}, {"id": "holyLight"}, {"id": "flash"}, {"id": "judgement"}, {"id": "holyStrike"}, {"id": "consecration"}, {"id": "exorcism"}, {"id": "hammer"}, {"id": "divineProtection"}, {"id": "bop"}, {"id": "layOnHands"}, {"id": "purify"}, {"id": "freedom"}, {"id": "divineIntervention"}, {"id": "redemption"}], "lines": ["Unlock to drag (out of combat only) hides the settings window, outlines each group in gold and keeps the clear zone's dashed outline. The fade is held at full opacity.", "Only the handle takes the mouse, beside the zone's top left corner, so a click in the zone still reaches the world. The icons keep casting.", "Drop saves the new position and the HUD moves there. Right-click the handle, /lw lock or combat locks it again. Combat cancels a drag in progress."]};
+render(config);
+const root = document.getElementById("hud");
+for (const n of root.querySelectorAll(".note")) n.className = "gline";
+const layout = fit(grouped(config.known), 1, 1, 1);
+const corner = toPx(-layout.zone.half - 8, layout.zone.top);
+const width = 150 * U;
+root.appendChild(el("div", "handle", { left: corner.x - width + "px", top: corner.y + "px", width: width + "px" }, "&#10021; Drag to move &middot; right-click: lock"));
+root.appendChild(el("div", "callout", { left: corner.x - width + "px", top: corner.y + 38 + "px", width: width + "px", textAlign: "right" }, "The handle: the only frame<br>here that takes the mouse"));
+const cap = document.getElementById("caption");
+Object.assign(cap.style, { left: "600px", top: "10px", width: "760px" });
+cap.innerHTML = "<h1>" + config.title + "</h1><p>" + config.lines.join("<br>") + "</p>" +
+  "<p style='color:#a99f84'>The gold outlines and the dashed blue zone outline are what the game draws while unlocked: edge textures on a mouse-off frame. The HUD is at full opacity.</p>";
+</script>
+</body></html>

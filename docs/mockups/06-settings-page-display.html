@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lightwell settings: Display page</title>
+<link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="settings.css"></head>
+<body>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
+<script src="hud.js"></script>
+<script src="settings.js"></script>
+<script>
+closeUp("Display", pageDisplay(),
+  "<h1>Display: fade, size and the round 3 options</h1>" +
+  "<p><b>Out of combat</b> opacity runs from 30% to <b>No fade</b> (100%), default 40%. It is <code>/lw fade</code>. <b>Icon size</b> runs from 70% to 140%, default 100%. It is <code>/lw scale</code>.</p>" +
+  "<p>The camera-zoom and left-click boxes are <code>/lw zoom</code> and <code>/lw click</code>. Below them, the round 3 options window moves here unchanged: a box per feature, the text panel, the Oath sound and the numbers, now sliders. The page scrolls.</p>" +
+  "<p><span class='tag now'>at once</span>Opacity, labels and the feature boxes only touch plain frames (each icon's drawing frame, labels, markers, trackers), so they apply in combat too.</p>" +
+  "<p><span class='tag later'>after combat</span>Icon size, zoom follow and left-click casts change secure buttons (SetScale, SetPoint, EnableMouse), so in a fight they wait.</p>" +
+  "<p>Sliders are MinimalSliderWithSteppersTemplate, as HealKit uses on Forever. Check boxes are UICheckButtonTemplate.</p>");
+</script>
+</body></html>

@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lightwell settings: Spells page</title>
+<link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="settings.css"></head>
+<body>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
+<script src="hud.js"></script>
+<script src="settings.js"></script>
+<script>
+closeUp("Spells", pageSpells(),
+  "<h1>Spells: show or hide each spell</h1>" +
+  "<p>One check box per spell you know, under the four groups. Utilities shows its two strips, <b>Strike</b> and <b>Guard</b>. Level 30 Protection, with Seal of Justice and Turn Undead hidden.</p>" +
+  "<p>The choice is saved per spell family, so it holds for every rank. A new rank of a hidden spell stays hidden. A spell you learn later starts shown.</p>" +
+  "<p><b>Show all</b> clears every hide. Spells with no group, such as Sense Undead, are not listed.</p>" +
+  "<p><span class='tag later'>after combat</span>Hiding a spell takes its slot away and the group closes up. That moves secure buttons, so in a fight it is saved and applies when the fight ends. Hiding only the art would leave an invisible button that still casts.</p>" +
+  "<p>This page replaces the <code>/lw hide</code> idea from the round 4 open questions.</p>");
+</script>
+</body></html>

@@ -1,0 +1,17 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lightwell settings: Layout page in combat</title>
+<link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="settings.css"></head>
+<body>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
+<script src="hud.js"></script>
+<script src="settings.js"></script>
+<script>
+closeUp("Layout", pageLayout(true),
+  "<h1>Layout, opened in combat</h1>" +
+  "<p><b>Where each group goes</b>: Left, Right or Under for each of the five groups. Here a Holy player put Heals under the feet. No drop-down: HealKit avoids the game's shared menu code, so each choice is a row of buttons.</p>" +
+  "<p>A side holds at most three groups, Under at most two (one line each). A full side's button stays enabled but dimmed, and a click writes the reason in the status line.</p>" +
+  "<p><span class='tag later'>after combat</span>The red line lists every change that waits, across all pages, and the control gets a clock mark. Both clear when the queued layout job runs at the end of the fight.</p>" +
+  "<p><span class='tag no'>refused</span><b>Unlock to drag</b> is dimmed in combat. A click writes <i>not in combat</i>.</p>" +
+  "<p><b>Space between groups</b> 8 to 48 u, default 20. <b>Clear zone size</b> 80% to 130%, default 100%. <b>Reset layout</b> asks for a second click within 3 s.</p>");
+</script>
+</body></html>
