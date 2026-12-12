@@ -10,8 +10,9 @@ local Group = ns.Group
 local LOW = 5 * 60
 local LIMIT = 5
 
-local LONG = { "might", "wisdom", "kings", "sanctuary", "greaterMight", "greaterWisdom", "greaterKings", "greaterSanctuary" }
-local OWN_ORDER = { "might", "wisdom", "kings", "sanctuary" }
+local LONG = { "might", "wisdom", "kings", "light", "greaterMight", "greaterWisdom", "greaterKings" }
+local OWN_ORDER = { "might", "wisdom", "kings", "light" }
+local AURAS = ns.Families.Where("group", "auras")
 
 -- "plain" and seconds left on the unit's long Blessing, "none", or "secret".
 local function blessing(unit, now)
@@ -28,7 +29,7 @@ end
 
 local function hasAura()
   local sawSecret = false
-  for _, key in ipairs(Spells.With("aura")) do
+  for _, key in ipairs(AURAS) do
     local status = Read.Aura("player", Spells.Name(key), "HELPFUL|PLAYER")
     if status == "plain" then
       return true
@@ -77,7 +78,7 @@ local function icons(ctx, state)
   if ctx.combat ~= false or next(known) == nil then
     return patches
   end
-  local first = ns.Layout.First(ctx.layout, known, ctx.snapshot, patches)
+  local first = ns.Layout.FirstOf(known, ctx.members)
   if first == nil then
     return patches
   end
@@ -109,7 +110,7 @@ ns.Features.Register({
     if #low > 0 then
       rows[#rows + 1] = { text = string.format(Text.BLESSING_LOW, Group.List(low, LIMIT)), tone = "info", spell = "might" }
     end
-    if #Spells.KnownWith(ctx.snapshot, "aura") > 0 and hasAura() == false then
+    if #Spells.KnownOf(ctx.snapshot, AURAS) > 0 and hasAura() == false then
       rows[#rows + 1] = { text = Text.NO_AURA, tone = "warn", spell = "devotion" }
     end
     return rows

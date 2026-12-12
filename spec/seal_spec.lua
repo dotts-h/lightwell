@@ -10,12 +10,32 @@ local SEALS = {
   { key = "sealCommand", name = "Seal of Command", id = 20375 },
 }
 
-local function seal()
-  return Harness.ns.Icons.Widget("seal")
-end
-
 local function current()
   return Harness.ns.Auras.Group("seal")
+end
+
+-- Each seal has its own icon (round 4): the icon of the seal that is up, else the first seal drawn.
+local function seal()
+  local key = current().key
+  if current().state == "none" or key == nil then
+    key = "sealRighteousness"
+  end
+  return Harness.ns.Icons.Widget(key)
+end
+
+local function widget(key)
+  return Harness.ns.Icons.Widget(key)
+end
+
+-- Only the seal that is up is lit; every other seal icon is dimmed.
+local function onlyLit(key)
+  for _, entry in ipairs(SEALS) do
+    if entry.key == key then
+      assert.is_true(widget(entry.key).lit, entry.name .. " lit")
+    else
+      assert.is_false(widget(entry.key).lit, entry.name .. " dimmed")
+    end
+  end
 end
 
 -- Logs in knowing every seal's listed rank, so each one has a known spell behind it.
@@ -63,12 +83,12 @@ describe("the seal icon", function()
   for _, entry in ipairs(SEALS) do
     it("shows " .. entry.name .. " by every rank's spell ID, with no readable name", function()
       login()
-      for _, id in ipairs(Harness.ns.Spells.byKey[entry.key].ids) do
+      for _, id in ipairs(Harness.ns.Families.byId[entry.key].ranks) do
         Harness.ClearAuras("player")
         put({ spellId = id, left = 30 })
         auraEvent()
         assert.are.equal(entry.key, current().key, entry.name .. " rank " .. id)
-        assert.are.equal(id, seal().icon.texture, "the icon swaps to the active seal's art")
+        onlyLit(entry.key)
       end
     end)
   end
@@ -84,11 +104,11 @@ describe("the seal icon", function()
     assert.is_true(seal().lit)
   end)
 
-  it("swaps the icon when another seal replaces the first", function()
+  it("lights the new seal's own icon when another seal replaces the first", function()
     login()
     local first = put({ name = "Seal of Righteousness", spellId = 20154, left = 30 })
     auraEvent()
-    assert.are.equal(20154, seal().icon.texture)
+    onlyLit("sealRighteousness")
     for index, aura in ipairs(Harness.World().auras.player) do
       if aura == first then
         table.remove(Harness.World().auras.player, index)
@@ -96,7 +116,7 @@ describe("the seal icon", function()
     end
     put({ name = "Seal of the Crusader", spellId = 21082, left = 30 })
     auraEvent()
-    assert.are.equal(21082, seal().icon.texture)
+    onlyLit("sealCrusader")
     assert.are.equal("sealCrusader", current().key)
   end)
 
@@ -142,10 +162,10 @@ describe("the seal icon when the client hides auras", function()
     Harness.Advance(31)
     auraEvent()
     assert.are.equal("unknown", current().state)
-    assert.are.equal("unknown", seal().lit)
     assert.is_false(seal().missing)
-    assert.are.equal("?", seal().text.text)
-    assert.are.equal(20154, seal().icon.texture, "the last seal's art stays")
+    for _, entry in ipairs(SEALS) do
+      assert.are.equal("unknown", widget(entry.key).lit, entry.name .. " drawn lit, never dimmed on a hidden read")
+    end
   end)
 
   it("treats a nil read while the client says auras are secret as unknown", function()

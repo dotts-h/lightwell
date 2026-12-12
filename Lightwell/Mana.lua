@@ -140,7 +140,7 @@ ns.Features.Register({
     trim(state.casts, ctx.now)
   end,
   icons = function(ctx, state)
-    if ctx.combat ~= true then
+    if ctx.combat ~= true or ctx.spec ~= "holy" then
       return {}
     end
     local f = forecast(ctx, state)

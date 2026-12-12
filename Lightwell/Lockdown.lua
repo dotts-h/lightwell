@@ -45,6 +45,14 @@ function Lockdown.Run(name, fn)
   return true
 end
 
+local beforeJobs = {}
+
+-- fn runs inside every Flush that finds lockdown off, just before the queued jobs: the freeze is dropped there,
+-- never on the event itself, because a Flush that still finds lockdown retries 0.5 s later (Fable R4 B2).
+function Lockdown.OnFlush(fn)
+  beforeJobs[#beforeJobs + 1] = fn
+end
+
 -- PLAYER_REGEN_ENABLED: every queued job, in order, once.
 function Lockdown.Flush(tries)
   if Lockdown.InCombat() then
@@ -55,6 +63,9 @@ function Lockdown.Flush(tries)
       end)
     end
     return
+  end
+  for _, fn in ipairs(beforeJobs) do
+    pcall(fn)
   end
   for _, name in ipairs(Lockdown.ORDER) do
     local fn = jobs[name]

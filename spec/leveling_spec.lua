@@ -3,7 +3,7 @@ local Harness = require("spec.harness").WithText()
 local function activeKeys()
   local ns = Harness.ns
   local keys = {}
-  for _, state in ipairs(ns.Features.Gate(ns.Core.Snapshot(), ns.Core.Settings())) do
+  for _, state in ipairs(ns.Features.Gate(ns.Core.Snapshot(), ns.Core.Profile())) do
     if state.active then
       keys[#keys + 1] = state.feature.key
     end
@@ -15,7 +15,7 @@ end
 local function reasons()
   local ns = Harness.ns
   local out = {}
-  for _, state in ipairs(ns.Features.Gate(ns.Core.Snapshot(), ns.Core.Settings())) do
+  for _, state in ipairs(ns.Features.Gate(ns.Core.Snapshot(), ns.Core.Profile())) do
     out[state.feature.key] = state.reason
   end
   return out
@@ -55,11 +55,11 @@ describe("a level-13 Protection Paladin", function()
   it("brings a feature up when the spell is learned, without a reload", function()
     Harness.World().known[1311606] = true
     Harness.Fire("SPELLS_CHANGED")
-    Harness.Flush()
+    Harness.Advance(0.3)
     assert.is_true(hudMentions("Holy Shock ready"))
     Harness.World().known[20216] = true
     Harness.Fire("LEARNED_SPELL_IN_SKILL_LINE")
-    Harness.Flush()
+    Harness.Advance(0.3)
     assert.is_true(hudMentions("Divine Favor ready"))
   end)
 
@@ -73,7 +73,7 @@ describe("a level-13 Protection Paladin", function()
   it("keeps a known spell known when a later answer is secret", function()
     Harness.World().knownSecret = true
     Harness.Fire("SPELLS_CHANGED")
-    Harness.Flush()
+    Harness.Advance(0.3)
     assert.is_true(hudMentions("Lay on Hands"))
   end)
 

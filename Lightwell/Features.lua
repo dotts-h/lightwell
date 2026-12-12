@@ -25,7 +25,7 @@ end
 local function needsText(feature, snapshot)
   local names, secret = {}, false
   for _, key in ipairs(feature.needs) do
-    names[#names + 1] = Spells.byKey[key].name
+    names[#names + 1] = ns.Families.byId[key].name
     local spell = snapshot[key]
     secret = secret or (spell ~= nil and spell.known == nil)
   end

@@ -40,6 +40,33 @@ Harness.CATALOG = {
   [10290] = "Devotion Aura", [19834] = "Blessing of Might", [20287] = "Seal of Righteousness",
 }
 
+-- Every rank of every Paladin spell the Wowhead Forever pages list (tools/ranks.txt, the generator's output), and
+-- each ID's rank number in its list.
+Harness.RANK = {}
+for line in io.lines("tools/ranks.txt") do
+  local name, ids = line:gsub("\r$", ""):match("^([^|#]+)[^|]*|(.*)$")
+  local position = 0
+  for id in ids:gmatch("%d+") do
+    position = position + 1
+    Harness.CATALOG[tonumber(id)] = Harness.CATALOG[tonumber(id)] or name
+    Harness.RANK[tonumber(id)] = Harness.RANK[tonumber(id)] or position
+  end
+end
+
+-- A spellbook the way C_SpellBook shows it (Moonwell spec/harness.lua:2728-2775, with flyouts): a General line,
+-- then a class line holding one Spell item per ID, named as the client names it, with its "Rank n".
+function Harness.BookOf(ids, extra)
+  local items = {}
+  for _, id in ipairs(ids) do
+    local rank = Harness.RANK[id]
+    items[#items + 1] = { name = Harness.CATALOG[id], spellID = id, subName = rank and ("Rank " .. rank) or "" }
+  end
+  for _, item in ipairs(extra or {}) do
+    items[#items + 1] = item
+  end
+  return { { name = "General", items = { { name = "Attack", spellID = 6603 } } }, { name = "Holy", items = items } }
+end
+
 -- What Forever does to addon aura reads in a fight (AKForeverCombatTimers Buffs.lua:3-7, cited in Huntledge
 -- docs/design/h2s-style.md:149): a lookup by name answers nil and an indexed or instance read raises.
 Harness.HIDDEN_AURA_ERROR = "GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'Lightwell'"
@@ -806,6 +833,78 @@ local function install()
     end,
   }
   G.IsPlayerSpell = G.C_SpellBook.IsSpellKnown
+  -- The skill-line walk, read live from W.book so a spec can teach a spell mid-run. W.book.fail = "missing" removes
+  -- the calls, "error" makes GetSpellBookItemInfo throw. An item may be a Harness.Secret. lowRank and the flyout's
+  -- own spells are plain item fields.
+  G.Enum = nil
+  if W.book ~= nil then
+    G.Enum = { SpellBookSpellBank = { Player = 0, Pet = 1 },
+      SpellBookItemType = { None = 0, Spell = 1, FutureSpell = 2, PetAction = 3, Flyout = 4 } }
+    local function offsetOf(index)
+      local offset = 0
+      for before = 1, index - 1 do
+        offset = offset + #W.book[before].items
+      end
+      return offset
+    end
+    local function item(slot)
+      for index, line in ipairs(W.book) do
+        local offset = offsetOf(index)
+        if slot > offset and line.items[slot - offset] ~= nil then
+          return line.items[slot - offset]
+        end
+      end
+      return nil
+    end
+    if W.book.fail ~= "missing" then
+      G.C_SpellBook.GetNumSpellBookSkillLines = function()
+        return #W.book
+      end
+      G.C_SpellBook.GetSpellBookSkillLineInfo = function(index)
+        local line = W.book[index]
+        return line and { name = line.name, itemIndexOffset = offsetOf(index), numSpellBookItems = #line.items,
+          shouldHide = line.shouldHide or false } or nil
+      end
+      G.C_SpellBook.GetSpellBookItemInfo = function(slot, bank)
+        if bank ~= 0 then
+          error("GetSpellBookItemInfo: bank " .. tostring(bank))
+        end
+        if W.book.fail == "error" then
+          error("harness: GetSpellBookItemInfo exploded")
+        end
+        local found = item(slot)
+        if found == nil or isSecret(found) then
+          return found
+        end
+        local copy = { itemType = 1, isPassive = false, isOffSpec = false }
+        for key, value in pairs(found) do
+          copy[key] = value
+        end
+        return copy
+      end
+    end
+    if not W.book.noLowRank then
+      G.C_SpellBook.IsSpellBookItemLowRank = function(slot)
+        local found = item(slot)
+        return type(found) == "table" and not isSecret(found) and found.lowRank == true
+      end
+    end
+  end
+  G.C_SpellBook.FindSpellBookSlotForSpell = function(id, _, _, includeFlyouts)
+    if includeFlyouts ~= false then
+      error("harness: Lightwell must keep flyouts out of FindSpellBookSlotForSpell")
+    end
+    return W.bookSlots and W.bookSlots[id] or nil
+  end
+  G.C_Spell.GetSpellName = function(id)
+    return Harness.CATALOG[id]
+  end
+  G.C_Spell.IsSpellHelpful = function(id)
+    return W.helpful ~= nil and W.helpful[id] == true
+  end
+  G.C_Spell.IsSpellHarmful = function(id)
+    return W.harmful ~= nil and W.harmful[id] == true
+  end
   G.GetSpellBaseCooldown = function(id)
     return W.baseCooldowns[id] or 0, 0
   end
@@ -1009,7 +1108,7 @@ local function install()
   G.UISpecialFrames = {}
   G.SlashCmdList = {}
   G.HealKitCharDB = W.healKitDB
-  for _, name in ipairs({ "LightwellDB", "LightwellHud", "LightwellReportWindow", "LightwellOptions",
+  for _, name in ipairs({ "LightwellDB", "LightwellHud", "LightwellReportWindow", "LightwellOptions", "LightwellIcons", "LightwellSettings",
     "SLASH_LIGHTWELL1", "SLASH_LIGHTWELL2" }) do
     G[name] = nil
   end

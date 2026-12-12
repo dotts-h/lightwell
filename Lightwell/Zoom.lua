@@ -81,7 +81,7 @@ function Zoom.Probe()
 end
 
 local state = { spread = 1, scale = 1 }
-local settings
+local profile
 local ticker
 
 function Zoom.Current()
@@ -91,7 +91,7 @@ end
 -- Re-reads the zoom; true when the factors changed. Off, or with no readable zoom, the factors are 1.
 function Zoom.Update()
   local zoom, source, raw = nil, "off", nil
-  if settings ~= nil and settings.zoom then
+  if profile ~= nil and profile().zoom then
     zoom, source, raw = Zoom.Read()
   end
   state.source, state.raw = source, raw
@@ -114,8 +114,9 @@ local function poll()
   end
 end
 
-function Zoom.Start(saved)
-  settings = saved
+-- getProfile: the profile in use (it can change with the spec).
+function Zoom.Start(getProfile)
+  profile = getProfile
   Zoom.Update()
   if ticker == nil then
     ticker = C_Timer.NewTicker(Zoom.POLL, poll)
@@ -124,7 +125,7 @@ end
 
 function Zoom.Lines()
   local lines = {
-    string.format(Text.ZOOM_LINE, settings and settings.zoom and Text.ON or Text.OFF, tostring(state.source),
+    string.format(Text.ZOOM_LINE, profile and profile().zoom and Text.ON or Text.OFF, tostring(state.source),
       state.raw and string.format("%.2f", state.raw) or "?", state.zoom and string.format("%.2f", state.zoom) or "?",
       state.spread, state.scale),
   }

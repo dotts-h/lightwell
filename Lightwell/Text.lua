@@ -45,7 +45,7 @@ function Text.Short(name, count)
   return table.concat(chars)
 end
 
-Text.LOADED = "Lightwell ready: %d icons, %s layout. /lw report"
+Text.LOADED = "Lightwell ready: %d icons, %s spec. /lw report"
 Text.HELP = "/lw report | options | layout holy|prot|auto | text on|off | tank [name|clear] | move [text] <x> <y> | "
   .. "set illum|sanctified|fight|oathwarn|warnshort|warnlong <n> | sound on|off | zoom on|off | click on|off | reset"
 Text.SEP = " · "
@@ -159,9 +159,9 @@ Text.TEXT_OFF = "Text panel off"
 Text.BUFFS = "Buff icons (seal, aura, Righteous Fury)"
 Text.LAYOUT_NAMES = { prot = "Protection", holy = "Holy" }
 Text.H_LAYOUT = "== Layout =="
-Text.LAYOUT_LINE = "Layout: %s, by rule %d (%s)"
+Text.LAYOUT_LINE = "Spec: %s, by rule %d (%s)"
 Text.LAYOUT_RULES = {
-  "pinned with /lw layout",
+  "pinned with /lw spec",
   "talent points: Holy when it has more than Protection and Retribution together",
   "talent trees unreadable (%s): Holy when Holy Shock or Divine Favor is known and Holy Shield is not",
 }
@@ -194,7 +194,7 @@ Text.GROUP_FURY = "Righteous Fury"
 Text.GROUP_MIGHT = "Blessing of Might"
 Text.GROUP_WISDOM = "Blessing of Wisdom"
 Text.GROUP_KINGS = "Blessing of Kings"
-Text.GROUP_SANCTUARY = "Blessing of Sanctuary"
+Text.GROUP_LIGHT = "Blessing of Light"
 Text.AURA_RANK = "%s rank %d"
 Text.AURA_LINE = "Buff read %s: %s, spell %s (%s), via %s, found %s, duration %s, expires %s (%s left), filter %s, "
   .. "in combat %s, auras %s, last error %s"
@@ -202,8 +202,65 @@ Text.AURAS_HIDDEN = "hidden"
 Text.AURAS_OPEN = "open"
 Text.CAST_IDS = "Your casts this session: %d with a plain spell ID, %d secret. A seal or aura cast in a fight is seen only "
   .. "through a plain ID."
-Text.TRACKER_SEAL = "Seal"
-Text.ICONS_ELSEWHERE = "Learned, shown only in the other layout: %s"
+
+-- Round 4: groups filled from the spellbook.
+Text.LABEL_AURAS = "AURAS"
+Text.LABEL_BUFFS = "BUFFS"
+Text.LABEL_HEALS = "HEALS"
+Text.LABEL_UTILITIES = "UTILITIES"
+Text.GROUP_AURAS = "Auras"
+Text.GROUP_BUFFS = "Buffs"
+Text.GROUP_HEALS = "Heals"
+Text.GROUP_STRIKE = "Utilities strike"
+Text.GROUP_GUARD = "Utilities guard"
+Text.SIDE_NAMES = { left = "Left", right = "Right", under = "Under" }
+Text.PLACEMENT_MOVED = "Placement: %s asked %s, %s holds %d groups, used %s"
+Text.LAYOUT_CHECK_FAILED = "Layout check: failed %s over %s"
+Text.ZONE_NAME = "the clear zone"
+Text.FIT_SPREAD = "Fit: spread %.2f does not fit, used %.2f"
+Text.FIT_GAP = "Fit: space between groups %d does not fit, used %d"
+Text.FIT_ZOOM_SCALE = "Fit: zoom scale %.2f does not fit, used %.2f"
+Text.FIT_SCALE = "Fit: /lw scale %.2f does not fit, used %.2f"
+Text.FIT_ZONE = "Fit: clear zone size %.2f does not fit, used %.2f"
+Text.FIT_NONE = "Fit: does not fit the screen, move the HUD with /lw move"
+Text.FIT_OK = "Fit: everything fits as asked"
+Text.WAITS_COLUMN = "%s column full"
+Text.WAITS_LINE = "%s line full"
+Text.WAITS_ONE = "%s (%s)"
+Text.WAITS_LINE_REPORT = "Waits for end of combat: %s"
+Text.SPEC_NAMES = { prot = "Protection", holy = "Holy" }
+Text.H_GROUPS = "== Groups (spec %s, profile %s) =="
+Text.GROUP_REPORT = "Group %s (%d of %d %s): %s"
+Text.GROUP_ENTRY = "%s%s %s (%s)"
+Text.GROUP_RANK = " r%d"
+Text.KINDS = { columns = "columns", lines = "lines" }
+Text.NO_GROUP_LINE = "No group: %s"
+Text.NO_GROUP_ONE = "%s %s (%s)"
+Text.UNSORTED_LINE = "Unsorted: %s"
+Text.UNSORTED_ONE = "%s %d, shown in %s. Add it to Families.lua"
+Text.OVERFLOW_LINE = "Overflow: %s needs more %s than its %d: not drawn %s"
+Text.OVERFLOW_NONE = "Overflow: none"
+Text.APPLIED_LINE = "Applied layout: at %s s (spread %.2f, zoom scale %.2f, scale %.2f, gap %d, zone %.2f, anchor %d,%d, "
+  .. "screen %dx%d, spec %s, profile %s); in use as the freeze: %s"
+Text.APPLIED_NONE = "Applied layout: none yet"
+Text.FAMILY_HIDDEN = "%s: no icon, %s"
+Text.WHY = {
+  unlearned = "not learned",
+  secret = "the client keeps whether it is learned secret",
+  replaced = "replaced by a learned upgrade",
+  hidden = "hidden on the Spells page",
+  none = "no group",
+  overflow = "its group is full",
+  waits = "waits for the end of combat",
+  mouse = "a frame took the mouse, so it stays hidden",
+  broken = "a client call failed (see below)",
+}
+Text.SPEC_USAGE = "/lw spec auto, prot or holy"
+Text.SPEC_SET = "Spec %s: using %s"
+Text.LABEL_GROUP_HIDDEN = "Label %s not drawn: no room"
+Text.SHOWN = "shown"
+Text.IN_PROFILE = "%s (%s profile)"
+Text.NOT_IN_COMBAT = "Not in combat"
 Text.ICONS_MOUSE = "Mouse: %d HUD frames checked, %d take the mouse"
 Text.ICONS_BROKEN = "Hidden for the session, its build failed: %s (%s)"
 Text.ICONS_FAILED = "Last paint error, retried on every paint: %s (%s)"

@@ -19,14 +19,14 @@ local ENDING = 0.2
 -- exclusive: one buff of the group at a time, so a cast of one ends the others. cast: your cast says the buff is
 -- on you (a Blessing's cast may land on someone else, so Blessings follow reads only).
 Auras.GROUPS = {
-  { key = "seal", label = Text.GROUP_SEAL, keys = Spells.With("seal"), filter = "HELPFUL", exclusive = true, cast = true,
+  { key = "seal", label = Text.GROUP_SEAL, keys = ns.Families.Where("shelf", "seal"), filter = "HELPFUL", exclusive = true, cast = true,
     fallback = Auras.SEAL_LENGTH, prefix = "Seal of " },
-  { key = "aura", label = Text.GROUP_AURA, keys = Spells.With("aura"), filter = "HELPFUL|PLAYER", exclusive = true, cast = true },
+  { key = "aura", label = Text.GROUP_AURA, keys = ns.Families.Where("group", "auras"), filter = "HELPFUL|PLAYER", exclusive = true, cast = true },
   { key = "righteousFury", label = Text.GROUP_FURY, keys = { "righteousFury" }, filter = "HELPFUL", cast = true },
   { key = "might", label = Text.GROUP_MIGHT, keys = { "might", "greaterMight" }, filter = "HELPFUL" },
   { key = "wisdom", label = Text.GROUP_WISDOM, keys = { "wisdom", "greaterWisdom" }, filter = "HELPFUL" },
   { key = "kings", label = Text.GROUP_KINGS, keys = { "kings", "greaterKings" }, filter = "HELPFUL" },
-  { key = "sanctuary", label = Text.GROUP_SANCTUARY, keys = { "sanctuary", "greaterSanctuary" }, filter = "HELPFUL" },
+  { key = "light", label = Text.GROUP_LIGHT, keys = { "light" }, filter = "HELPFUL" },
 }
 
 local groupOf = {}
@@ -51,7 +51,7 @@ local function matchKey(group, aura)
     return nil, false
   end
   for _, key in ipairs(group.keys) do
-    if name == Spells.Name(key) or name == Spells.byKey[key].name then
+    if name == Spells.Name(key) or name == ns.Families.byId[key].name then
       return key, true
     end
   end
@@ -284,7 +284,7 @@ local function castKey(spellID)
     return nil
   end
   for key in pairs(groupOf) do
-    if info.name == Spells.Name(key) or info.name == Spells.byKey[key].name then
+    if info.name == Spells.Name(key) or info.name == ns.Families.byId[key].name then
       return key
     end
   end

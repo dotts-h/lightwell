@@ -51,7 +51,7 @@ local function buffsUp()
   auraEvent()
 end
 
-local BUFF_KEYS = { "righteousFury", "devotion", "might", "seal" }
+local BUFF_KEYS = { "righteousFury", "devotion", "might", "sealRighteousness" }
 
 local function assertLit(key)
   local icon = widget(key)
@@ -97,7 +97,7 @@ describe("buff icons in a fight, while Forever hides your auras", function()
     enterCombat()
     auraEvent(Harness.Secret({}))
     local now = Harness.World().time
-    for _, key in ipairs({ "righteousFury", "might", "seal" }) do
+    for _, key in ipairs({ "righteousFury", "might", "sealRighteousness" }) do
       local sweep = widget(key).cooldown.duration
       assert.is_table(sweep, key .. " keeps its sweep")
       assert.is_true(sweep.start + sweep.length > now, key .. " sweep still running")
@@ -117,17 +117,18 @@ describe("buff icons in a fight, while Forever hides your auras", function()
 end)
 
 describe("a seal swap in a fight", function()
-  it("follows the cast: icon art, lit state and a fresh timer", function()
+  it("follows the cast: the new seal's own icon lights with a fresh timer, the old one dims", function()
     login()
     buffsUp()
     enterCombat()
     Harness.Advance(10)
-    assert.are.equal(20287, widget("seal").icon.texture)
+    assertLit("sealRighteousness")
     local castAt = Harness.World().time
     cast(20162)
-    assert.are.equal(20162, widget("seal").icon.texture, "the icon shows Seal of the Crusader")
-    assertLit("seal")
-    local sweep = widget("seal").cooldown.duration
+    assertLit("sealCrusader")
+    assert.is_false(widget("sealRighteousness").lit, "Seal of Righteousness dims")
+    assert.are.equal("Seal of the Crusader", widget("sealCrusader").holder:GetAttribute("spell1"), "its button casts that seal")
+    local sweep = widget("sealCrusader").cooldown.duration
     assert.is_true(math.abs(castAt - sweep.start) < 1e-6, "the timer restarts at the cast")
     assert.are.equal(30, sweep.length, "with the length the last plain seal read gave")
     assert.are.equal("sealCrusader", Harness.ns.Auras.Group("seal").key)
@@ -189,7 +190,7 @@ describe("every rank of the buffs Lightwell tracks", function()
       Harness.Reset()
       local ns = Harness.Load()
       local listed = {}
-      for _, id in ipairs(ns.Spells.byKey[key].ids) do
+      for _, id in ipairs(ns.Families.byId[key].ranks) do
         listed[id] = true
       end
       for _, id in ipairs(ids) do
@@ -229,7 +230,7 @@ describe("an error in the buff update", function()
       return nil
     end
     cast(20162)
-    assert.are.equal(20287, widget("seal").icon.texture, "the last art stays when the new one cannot be read")
+    assert.are.equal(21082, widget("sealCrusader").icon.texture, "the last art stays when the new one cannot be read")
     assertLit("devotion")
   end)
 end)

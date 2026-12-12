@@ -1,0 +1,54 @@
+Blessing of Freedom|1044
+Blessing of Kings|20217
+Blessing of Light|26650
+Blessing of Might|19740,19834,19835,19836,19837,19838,25291
+Blessing of Protection|1022,5599,10278
+Blessing of Sacrifice|6940,20729
+Blessing of Wisdom|19742,19850,19852,19853,19854,25290
+Cleanse|4987
+Concentration Aura|19746
+Consecration|26573,20116,20922,20923,20924
+Devotion Aura|465,10290,643,10291,1032,10292,10293
+Divine Favor|20216
+Divine Intervention|19752
+Divine Protection|498,5573
+Divine Shield|642,1020
+Exorcism|879,5614,5615,10312,10313,10314
+Exorcism#2|415068,415069,415070,415071,415072,415073
+Fire Resistance Aura|19891,19899,19900
+Flash of Light|19750,19939,19940,19941,19942,19943
+Frost Resistance Aura|19888,19897,19898
+Greater Blessing of Kings|25898
+Greater Blessing of Might|25782,25916
+Greater Blessing of Wisdom|25894,25918
+Hammer of Justice|853,5588,5589,10308
+Hammer of Wrath|24275,24274,24239
+Holy Light|635,639,647,1026,1042,3472,10328,10329,25292
+Holy Shield|20925,20927,20928,1239570
+Holy Shock|1311606,20473,20929,20930
+Holy Strike|679,678,1866,680,2495,5569,10332,10333
+Holy Wrath|2812,10318
+Judgement|20271
+Lay on Hands|633,2800,10310
+Light's Vigil|1310911,1311590,1311595
+Oath of Light|1328548
+Purify|1152
+Redemption|7328,10322,10324,20772,20773
+Repentance|20066
+Retribution Aura|7294,10298,10299,10300,10301
+Righteous Fury|407627,25780
+Sanctity Aura|20218
+Seal of Command|20375,20915,20918,20919,20920
+Seal of Fury|1311649,1311656,20163,20419,20421,20422,20423
+Seal of Justice|20164
+Seal of Light|20165,20347,20348,20349
+Seal of Righteousness|20154,20287,20288,20289,20290,20291,20292,20293
+Seal of Righteousness#2|21084
+Seal of Wisdom|20166,20356,20357
+Seal of the Crusader|21082,20162,20305,20306,20307,20308
+Sense Undead|5502
+Shadow Resistance Aura|19876,19895,19896
+Summon Charger|23214
+Summon Warhorse|13819,1279399
+Swift Judgement|1310994
+Turn Undead|2878,5627,10326

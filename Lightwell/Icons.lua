@@ -25,10 +25,6 @@ Icons.KIT = {
   slotArt = "ui-hud-actionbar-iconframe-slot",
   flat = "raidframe-hp-bg-white",
 }
-Icons.GROUPS = {
-  row = { size = 36, pitch = 40, top = -24 },
-  flank = { size = 32, pitch = 36, top = 170, x = 120 },
-}
 -- Moonwell Range.TINT, Range.WASH_ALPHA and Stack.COLORS.mana.
 Icons.RANGE_TINT = { 0.8, 0.1, 0.1 }
 Icons.WASH_ALPHA = 0.5
@@ -44,9 +40,9 @@ Icons.TONES = {
 }
 
 local Lockdown = ns.Lockdown
-local Auras = ns.Auras
+local Families = ns.Families
+local Groups = ns.Groups
 local root
-local settings
 local widgets = {}
 local last
 local ticker
@@ -125,41 +121,22 @@ local function border(frame, width, color)
   return pieces
 end
 
--- Spells cast on yourself: seals, auras, Righteous Fury and Blessings.
-local SELF_CAST = { seal = true, righteousFury = true }
-for _, flag in ipairs({ "seal", "aura", "blessing" }) do
-  for _, key in ipairs(Spells.With(flag)) do
-    SELF_CAST[key] = true
-  end
-end
-
--- Whether a key's icon casts on click: every spell, and the Seal tracker (the seal it shows).
+-- Whether a key's icon casts on click: every family; a tracker never does.
 function Icons.Clickable(key)
-  return not Layout.ICONS[key].tracker or key == "seal"
-end
-
--- The spell key a click casts: the key itself, or for the Seal icon the seal tracked, else the first known.
-local function castKey(key, snapshot)
-  if key ~= "seal" then
-    return key
-  end
-  local seal = Auras.Group("seal").key
-  if seal ~= nil and Spells.Known(snapshot, seal) then
-    return seal
-  end
-  return Spells.KnownWith(snapshot, "seal")[1]
+  return Layout.TRACKERS[key] == nil
 end
 
 -- A button's attributes, in order: the spell by its rank-free name (CastSpellByName casts the highest rank,
--- SecureTemplates.lua:387-395), on yourself for a self buff, else on the target like an action button.
-function Icons.Attributes(key, snapshot)
-  local spell = castKey(key, snapshot)
-  local name = spell ~= nil and Spells.Name(spell) or nil
+-- SecureTemplates.lua:387-395), on yourself for a self family, else on the target like an action button. Each
+-- seal and aura is its own button, so a seal swap in combat is a click on that seal.
+function Icons.Attributes(key)
+  local row = Families.byId[key]
+  local name = Spells.Name(key)
   return {
     { "useOnKeyDown", false },
-    { "type1", name and "spell" or nil },
+    { "type1", "spell" },
     { "spell1", name },
-    { "unit1", name and SELF_CAST[key] and "player" or nil },
+    { "unit1", row.self and "player" or nil },
   }
 end
 
@@ -369,8 +346,7 @@ end
 -- Moonwell Range.Paint: a plain miss tints the icon red; a secret answer shows the wash and lets the engine
 -- set its alpha. Then Moonwell's no-mana blue, unless the icon is already red.
 local function paintTint(widget, key, spellID)
-  local icon = Layout.ICONS[key]
-  local unit = rangeUnit(icon.range)
+  local unit = rangeUnit(Families.byId[key].aim)
   local answer, status
   if unit ~= nil then
     answer, status = Read.InRange(spellID, Spells.Name(key), unit)
@@ -397,12 +373,12 @@ end
 
 -- A tracker without art of its own keeps the art it last drew; only a first draw falls back to the item.
 local function texture(key, spell, patch, drawn)
-  local icon = Layout.ICONS[key]
+  local tracker = Layout.TRACKERS[key]
   if patch.texture ~= nil then
     return patch.texture
   end
-  if icon.tracker then
-    return drawn or Read.ItemIcon(icon.item)
+  if tracker ~= nil then
+    return drawn or Read.ItemIcon(tracker.item)
   end
   return Read.SpellTexture(spell.id)
 end
@@ -410,8 +386,9 @@ end
 -- Seconds left within which a buff's own text turns warn-red: the short setting for buffs under 5 minutes,
 -- the long one for longer buffs.
 function Icons.WarnAt(length)
+  local profile = last and last.context.profile
   local long = length ~= nil and length >= 300
-  return long and (settings and settings.warnLong or 60) or (settings and settings.warnShort or 10)
+  return long and (profile and profile.warnLong or 60) or (profile and profile.warnShort or 10)
 end
 
 -- A buff's own countdown text and whether it is in its last seconds, or nil when the sweep is not a buff's.
@@ -452,7 +429,7 @@ local function paint(key, snapshot, patch)
     widget.icon:SetTexture(art)
     widget.art = art
   end
-  if Layout.ICONS[key].tracker then
+  if Layout.TRACKERS[key] ~= nil then
     if patch.auraAt ~= nil then
       widget.cooldown:SetCooldown(patch.auraAt[1], patch.auraAt[2])
       widget.sweep = "aura"
@@ -494,16 +471,16 @@ local function paint(key, snapshot, patch)
 end
 
 -- The secure state a holder should have: shown, its scale and point, the attributes and the mouse.
-local function wanted(widget, shown, size, x, y)
+-- The plan's slots are final offsets from F; a holder is scaled to the slot's size and placed in its own scale.
+local function wanted(widget, shown, slot)
   local want = { shown = shown }
   if shown then
-    local zoom = ns.Zoom.Current()
-    want.scale = size / Icons.KIT.size * zoom.scale
-    want.x, want.y = x * zoom.spread / want.scale, y * zoom.spread / want.scale
+    want.scale = slot.size / Icons.KIT.size
+    want.x, want.y = slot.x / want.scale, slot.y / want.scale
   end
   if widget.secure then
-    want.attributes = Icons.Attributes(widget.key, last.snapshot)
-    want.mouse = shown and settings.click ~= false
+    want.attributes = Icons.Attributes(widget.key)
+    want.mouse = shown and Icons.view.settings.click ~= false
   end
   return want
 end
@@ -578,19 +555,30 @@ local function hide(widget)
   end
 end
 
-local function place(widget, size, x, y)
-  settle(widget, wanted(widget, true, size, x, y))
-  widget.slot = { size = size, x = x, y = y }
+local function place(widget, slot)
+  settle(widget, wanted(widget, true, slot))
+  widget.slot = slot
 end
 
--- Draws the layout: every visible key painted and placed, every other built icon hidden.
+-- The view a draw uses: in combat the applied record (the freeze), else the live plan.
+local function currentView()
+  if Lockdown.InCombat() then
+    return Layout.Frozen(last.context, GetTime())
+  end
+  return Layout.Live(last.context)
+end
+
+-- Draws the plan: every member painted and placed in its slot (a family that first appears in combat in the
+-- next free slot the record allows, else not yet), each tracker a feature shows, every other built icon hidden.
+-- Out of combat the view drawn becomes the applied record.
 local function draw()
-  local visible = Layout.Visible(last.layout, last.snapshot, last.patches)
+  local view = currentView()
+  Icons.view = view
+  local plan = view.plan
   local seen = {}
-  local row, flank = Icons.GROUPS.row, Icons.GROUPS.flank
   -- A build that fails hides that icon for the session. A paint that fails keeps the icon as last drawn, so
   -- one bad read never greys or blanks it, and the error goes to the report.
-  local function put(key, size, x, y)
+  local function put(key, slot)
     if broken[key] ~= nil then
       return
     end
@@ -606,23 +594,27 @@ local function draw()
         seen[key] = true
       end
     elseif widget ~= nil then
-      place(widget, size, x, y)
+      place(widget, slot)
       seen[key] = true
     end
   end
-  for lineIndex, line in ipairs(visible.row) do
-    local first = -(#line - 1) * row.pitch / 2
-    local y = row.top - row.size / 2 - (lineIndex - 1) * row.pitch
-    for index, key in ipairs(line) do
-      put(key, row.size, first + (index - 1) * row.pitch, y)
+  for _, group in ipairs(Groups.PRIORITY) do
+    for _, key in ipairs(view.members[group]) do
+      if plan.leftOut[key] == nil then
+        local slot = plan.slots[key]
+        if slot == nil and view.frozen then
+          slot = Layout.Arrive(key, group)
+        end
+        if slot ~= nil then
+          put(key, slot)
+        end
+      end
     end
   end
-  for side, sign in pairs({ left = -1, right = 1 }) do
-    for columnIndex, column in ipairs(visible[side]) do
-      local x = sign * (flank.x + (columnIndex - 1) * flank.pitch)
-      for index, key in ipairs(column) do
-        put(key, flank.size, x, flank.top - flank.size / 2 - (index - 1) * flank.pitch)
-      end
+  for key in pairs(Layout.TRACKERS) do
+    local patch = last.patches[key]
+    if patch ~= nil and patch.show == true then
+      put(key, plan.trackers[key])
     end
   end
   for key, widget in pairs(widgets) do
@@ -631,6 +623,9 @@ local function draw()
     end
   end
   Icons.shown = seen
+  if not view.frozen then
+    Layout.Save(view, GetTime())
+  end
   return seen
 end
 
@@ -667,21 +662,21 @@ function Icons.Relayout()
   return Lockdown.Run("layout", Icons.Redraw)
 end
 
-function Icons.Build(saved)
-  settings = saved
+function Icons.Build(offset)
   root = CreateFrame("Frame", "LightwellIcons", UIParent)
   root:SetSize(1, 1)
   root:SetFrameStrata("MEDIUM")
   local checked, taken = mouseOff(root)
   mouse.checked, mouse.taken = mouse.checked + checked, mouse.taken + taken
-  root:SetPoint("CENTER", UIParent, "CENTER", saved.icons.x, saved.icons.y)
+  root:SetPoint("CENTER", UIParent, "CENTER", offset.x, offset.y)
   Icons.root = root
 end
 
--- Paints the layout from the snapshot and the merged patches, and keeps a 0.2 s repaint running while any
--- icon shows, so range, mana and cooldowns follow movement between events. Returns how many icons show.
-function Icons.Render(layout, snapshot, patches)
-  last = { layout = layout, snapshot = snapshot, patches = patches }
+-- Paints the plan from the context (snapshot, profile in use and its name, spec) and the merged patches, and
+-- keeps a 0.2 s repaint running while any icon shows, so range, mana and cooldowns follow movement between
+-- events. Returns how many icons show.
+function Icons.Render(context, patches)
+  last = { context = context, snapshot = context.snapshot, patches = patches }
   local shown = count(draw())
   if shown > 0 and ticker == nil then
     ticker = C_Timer.NewTicker(Icons.TICK, tick)
@@ -699,7 +694,8 @@ end
 -- Report lines: the click setting, each button's attributes, mouse and whether it waits for the end of combat,
 -- and the combat queue.
 function Icons.SecureLines()
-  local lines = { string.format(Text.CLICK_LINE, settings.click ~= false and Text.ON or Text.OFF) }
+  local click = Icons.view == nil or Icons.view.settings.click ~= false
+  local lines = { string.format(Text.CLICK_LINE, click and Text.ON or Text.OFF) }
   local keys = {}
   for key, widget in pairs(widgets) do
     if widget.secure then

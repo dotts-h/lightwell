@@ -1,23 +1,13 @@
 local _, ns = ...
 local Text = ns.Text
-local Read = ns.Read
 local Spells = ns.Spells
 local Auras = ns.Auras
+local Families = ns.Families
 
--- The one seal icon: the seal on you as Auras.lua tracks it (read, payload, your cast, or kept), its art and its
--- timer. "No seal" only when the tracker says none; a hidden read shows the last seal, or "?".
-local KEYS = Spells.With("seal")
-
-local function art(seal, snapshot)
-  if seal.icon ~= nil then
-    return seal.icon
-  end
-  local key = seal.key
-  if key == nil then
-    key = Spells.KnownWith(snapshot, "seal")[1]
-  end
-  return key ~= nil and snapshot[key] ~= nil and Read.SpellTexture(snapshot[key].id) or nil
-end
+-- Each seal is its own icon (docs/DESIGN-R4.md, Seals): the seal on you, as Auras.lua tracks it (read, payload,
+-- your cast, or kept), is lit with its timer and the other seals are dimmed. "No seal" in combat puts the warn
+-- border on the first seal drawn; a hidden read never dims a seal.
+local KEYS = Families.Where("shelf", "seal")
 
 ns.Features.Register({
   key = "seal",
@@ -26,21 +16,17 @@ ns.Features.Register({
   events = { "UNIT_AURA", "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" },
   icons = function(ctx)
     Auras.Refresh(ctx)
-    local seal = Auras.Group("seal")
-    local patch = { show = true, texture = art(seal, ctx.snapshot) }
-    if seal.state == "on" then
-      patch.lit = true
-      if seal.expires ~= nil and seal.length ~= nil then
-        patch.auraAt = { seal.expires - seal.length, seal.length }
-      else
-        patch.duration = seal.duration
-      end
-    elseif seal.state == "unknown" then
-      patch.lit, patch.text, patch.tone = "unknown", Text.UNKNOWN_NAME, "info"
-    else
-      patch.lit = false
-      patch.missing = ctx.combat == true or nil
+    local patches, set = {}, {}
+    for _, key in ipairs(Spells.KnownOf(ctx.snapshot, KEYS)) do
+      patches[key] = Auras.Patch(key)
+      set[key] = true
     end
-    return { seal = patch }
+    if ctx.combat == true and Auras.Group("seal").state == "none" then
+      local first = ns.Layout.FirstOf(set, ctx.members)
+      if first ~= nil then
+        patches[first].missing = true
+      end
+    end
+    return patches
   end,
 })

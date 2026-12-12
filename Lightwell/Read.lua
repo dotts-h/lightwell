@@ -116,6 +116,17 @@ function Read.Known(spellID)
   return value == true
 end
 
+-- Whether a spell has a plain spellbook slot, flyouts left out: a granted spell can read not known and still
+-- be in the book (HealKit BuffHelper.lua:233-240; the Blessings flyout lists every blessing, learned or not).
+function Read.BookSlot(spellID)
+  local fn = api(C_SpellBook and C_SpellBook.FindSpellBookSlotForSpell)
+  if fn == nil then
+    return false
+  end
+  local ok, slot = pcall(fn, spellID, false, false, false)
+  return ok and not isSecret(slot) and type(slot) == "number"
+end
+
 -- Whether auras are readable, and who said so: "client" (C_Secrets.ShouldAurasBeSecret answered plainly) or
 -- "combat" (no answer, so out of combat only, as Huntledge's Read.aurasOpen). While they are not, Forever
 -- answers a lookup by name with nil for an aura that is up and raises on an indexed read.

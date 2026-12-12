@@ -104,7 +104,7 @@ describe("report window", function()
       "== Reads this session ==" }) do
       assert.truthy(text:find(heading, 1, true), heading)
     end
-    assert.truthy(text:find("Holy Shock: not learned (id 1311606) [wh 1311606, 20930; classic 20473]", 1, true))
+    assert.truthy(text:find("Holy Shock: not learned (id 20930) [none; Holy talent]", 1, true))
     assert.truthy(text:find("Lay on Hands: known (id 633)", 1, true))
     assert.truthy(text:find("Oath of Light: off: needs Oath of Light (not learned)", 1, true))
     LightwellReportWindow.copy.scripts.OnMouseUp(LightwellReportWindow.copy, "LeftButton")
@@ -161,7 +161,7 @@ describe("lints", function()
     assert.are.equal(1, #Api.Scan("Core.lua", 'frame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")'))
     assert.are.equal(1, #Api.Scan("Core.lua", "local name = GetSpellInfo(id)"))
     assert.are.equal(0, #Api.Scan("Core.lua", "local info = C_Spell.GetSpellInfo(id)"))
-    local load = "print(string.format(Text.LOADED, shown, layout.name))"
+    local load = "print(string.format(Text.LOADED, shown, Text.SPEC_NAMES[spec.name]))"
     assert.are.equal(0, #Api.Scan("Core.lua", load))
     assert.are.equal(1, #Api.Scan("Core.lua", load .. "\n" .. load), "one load line only")
     assert.are.equal(1, #Api.Scan("Oath.lua", "print('debug')"))

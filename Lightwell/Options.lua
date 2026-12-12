@@ -6,14 +6,13 @@ local Text = ns.Text
 local Options = {}
 ns.Options = Options
 
-Options.NUMBERS = {
-  { key = "oathWarnMinutes", label = Text.OPT_OATH_WARN, step = 1, min = 1, max = 30 },
-  { key = "fightMinutes", label = Text.OPT_FIGHT, step = 1, min = 1, max = 30 },
-  { key = "illuminationRefundPct", label = Text.OPT_ILLUMINATION, step = 5, min = 0, max = 100 },
-  { key = "sanctifiedMaxPct", label = Text.OPT_SANCTIFIED, step = 5, min = 0, max = 100 },
-  { key = "warnShort", label = Text.OPT_WARN_SHORT, step = 1, min = 0, max = 60 },
-  { key = "warnLong", label = Text.OPT_WARN_LONG, step = 10, min = 0, max = 600 },
-}
+Options.NUMBERS = {}
+for _, number in ipairs(ns.Profile.NUMBERS) do
+  if number.label ~= nil then
+    Options.NUMBERS[#Options.NUMBERS + 1] = number
+  end
+end
+local SPOT = { options = { x = 300, y = 40 } }
 
 Options.NUDGES = {
   { label = "<", x = -10, y = 0 },
@@ -49,8 +48,7 @@ local function stepper(parent, number)
   holder.label = ns.Window.Label(holder, "", "GameFontHighlight")
   holder.label:SetPoint("LEFT", holder, "LEFT", 54, 0)
   local function step(sign)
-    local value = settings[number.key] + sign * number.step
-    settings[number.key] = math.max(number.min, math.min(number.max, value))
+    ns.Core.SetValue(number.key, settings[number.key] + sign * number.step)
     changed()
   end
   holder.minus = ns.Window.Button(holder, "-", function()
@@ -70,7 +68,7 @@ local function stepper(parent, number)
 end
 
 local function build()
-  frame = ns.Window.Shell("LightwellOptions", 380, 570, Text.OPTIONS_TITLE, "options", settings)
+  frame = ns.Window.Shell("LightwellOptions", 380, 570, Text.OPTIONS_TITLE, "options", SPOT)
   frame.controls = {}
   local y = -42
   local function place(control, height)
@@ -103,8 +101,8 @@ local function build()
   local previous
   for _, step in ipairs(Options.NUDGES) do
     local button = ns.Window.Button(frame, step.label, function()
-      settings.icons = { x = settings.icons.x + step.x, y = settings.icons.y + step.y }
-      if not ns.Icons.Place(settings.icons) then
+      local kept = ns.Core.SetValue("icons", { x = settings.icons.x + step.x, y = settings.icons.y + step.y }, true)
+      if not ns.Icons.Place(kept) then
         ns.Core.Notice(string.format(Text.AFTER_COMBAT, Text.OPT_NUDGE .. "."))
       end
     end)

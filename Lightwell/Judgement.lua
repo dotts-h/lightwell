@@ -64,7 +64,7 @@ ns.Features.Register({
       parts[1] = string.format(Text.SEAL_ON, seal, Text.Time(left))
     elseif secret then
       parts[1] = Text.SEAL_UNKNOWN
-    elseif #Spells.KnownWith(ctx.snapshot, "seal") > 0 then
+    elseif #Spells.KnownOf(ctx.snapshot, ns.Families.Where("shelf", "seal")) > 0 then
       parts[1] = Text.SEAL_NONE
       tone = ctx.combat == true and "warn" or "info"
     end

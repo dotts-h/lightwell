@@ -27,7 +27,7 @@ local ACTIONS = {
 local ANYWHERE = { "COMBAT_LOG_EVENT_UNFILTERED", "CombatLogGetCurrentEventInfo" }
 
 -- The one chat line Lightwell may print: the load line, from this file, this exact line, once.
-Api.CHAT_SITE = { file = "Core.lua", text = "print(string.format(Text.LOADED, shown, layout.name))" }
+Api.CHAT_SITE = { file = "Core.lua", text = "print(string.format(Text.LOADED, shown, Text.SPEC_NAMES[spec.name]))" }
 
 -- Round 3: the one secure icon button, created by this exact line inside the factory function the mouse lint
 -- names (Lint.SECURE_FACTORY), once. The button only carries attributes; Blizzard's template casts on the

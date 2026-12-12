@@ -114,7 +114,7 @@ local function fill(source)
 end
 
 local function buildReport(settings, source)
-  report = Window.Shell("LightwellReportWindow", 640, 440, Text.REPORT_TITLE, "report", settings)
+  report = Window.Shell("LightwellReportWindow", 640, 440, Text.REPORT_TITLE, "reportWindow", settings)
   local well = edges(CreateFrame("Frame", nil, report), WELL, WELL_EDGE)
   well:SetPoint("TOPLEFT", report, "TOPLEFT", 12, -42)
   well:SetPoint("BOTTOMRIGHT", report, "BOTTOMRIGHT", -12, 44)

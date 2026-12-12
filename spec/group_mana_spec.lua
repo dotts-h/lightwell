@@ -271,7 +271,7 @@ describe("options", function()
       end
     end
     assert.is_nil(Harness.HudRow("Oath missing"))
-    assert.is_false(LightwellDB.features.oath)
+    assert.is_false(LightwellDB.shared.features.oath)
     Harness.Slash("/lw report")
     assert.truthy(LightwellReportWindow.edit:GetText():find("Oath of Light: off: off in options", 1, true))
   end)
@@ -288,7 +288,7 @@ describe("options", function()
     for _ = 1, 15 do
       stepper.plus.scripts.OnMouseUp(stepper.plus, "LeftButton")
     end
-    assert.are.equal(100, LightwellDB.illuminationRefundPct)
+    assert.are.equal(100, LightwellDB.shared.illuminationRefundPct)
   end)
 
   it("keeps settings per character across a reload", function()
@@ -300,7 +300,7 @@ describe("options", function()
     rawset(_G, "LightwellDB", saved)
     Harness.Load()
     Harness.Fire("PLAYER_LOGIN")
-    assert.are.equal("Tankard", Harness.ns.Core.Settings().tankName)
-    assert.are.equal(10, Harness.ns.Core.Settings().fightMinutes)
+    assert.are.equal("Tankard", Harness.ns.Core.Db().tankName)
+    assert.are.equal(10, Harness.ns.Core.Profile().fightMinutes)
   end)
 end)

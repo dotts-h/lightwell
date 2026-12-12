@@ -5,44 +5,34 @@ local Spells = ns.Spells
 local Group = ns.Group
 local Features = ns.Features
 local Layout = ns.Layout
+local Profile = ns.Profile
+local Lockdown = ns.Lockdown
 
--- Lightwell's spine: the class gate, the saved settings, the layout choice, one event frame that routes
--- events to the features and redraws the icon HUD (and the optional text panel) at most every 0.1 s, a 1 s
--- ticker that runs only while a timer shows, and the slash commands. On any class but Paladin it
--- unregisters its one event and does nothing else.
+-- Lightwell's spine: the class gate, the saved settings (Profile.lua), the spec choice, the spellbook walk on the
+-- refresh events, one event frame that routes events to the features and redraws the icon HUD (and the optional
+-- text panel) at most every 0.1 s, a 1 s ticker that runs only while a timer shows, and the slash commands. On
+-- any class but Paladin it unregisters its one event and does nothing else.
 local Core = {}
 ns.Core = Core
 
-local SCHEMA = 2
 local COALESCE = 0.1
+-- A burst of learn events (one trainer visit fires several) makes one walk 0.2 s after the last, at most 1 s after
+-- the first (HealKit Bindings.lua:304 waits 0.2 s after SPELLS_CHANGED for the same reason).
+Core.WALK_AFTER = 0.2
+Core.WALK_CAP = 1
 local NOTICE_FOR = 4
-
-Core.DEFAULTS = {
-  sound = false,
-  oathWarnMinutes = 5,
-  fightMinutes = 8,
-  illuminationRefundPct = 50,
-  sanctifiedMaxPct = 60,
-  text = false,
-  layout = "auto",
-  zoom = true,
-  click = true,
-  warnShort = 10,
-  warnLong = 60,
-  icons = { x = 0, y = -100 },
-  hud = { x = 0, y = -160 },
-  report = { x = 0, y = 40 },
-  options = { x = 300, y = 40 },
-}
 
 Core.DETECT_EVENTS = {
   SPELLS_CHANGED = true,
-  LEARNED_SPELL_IN_TAB = true,
   LEARNED_SPELL_IN_SKILL_LINE = true,
   PLAYER_TALENT_UPDATE = true,
   TRAIT_CONFIG_UPDATED = true,
   PLAYER_LEVEL_UP = true,
+  PLAYER_ENTERING_WORLD = true,
 }
+-- Registered once in pcall and dropped at once, only so the report can say whether the client has it (round 3:
+-- refused on this client).
+Core.PROBE_EVENTS = { "LEARNED_SPELL_IN_TAB" }
 
 Core.BASE_EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
   "SPELL_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED" }
@@ -55,7 +45,7 @@ Core.PLAYER_EVENTS = {
 }
 
 local frame = CreateFrame("Frame")
-local settings
+local db
 local snapshot
 local combat
 local groupSet = {}
@@ -63,67 +53,69 @@ local pending = false
 local ticker
 local notice
 local alerted = {}
-local layout = { name = "prot", rule = 3 }
+local spec = { name = "prot", rule = 3 }
+local walk = { first = nil, last = nil, queued = false }
 Core.failedEvents = {}
 Core.notes = {}
+Core.walks = { count = 0, inCombat = 0 }
 
 local function now()
   return GetTime()
 end
 
-local function copyDefaults(target, defaults)
-  for key, value in pairs(defaults) do
-    if type(value) == "table" then
-      if type(target[key]) ~= "table" then
-        target[key] = {}
-      end
-      copyDefaults(target[key], value)
-    elseif type(target[key]) ~= type(value) then
-      target[key] = value
-    end
+-- The spec and profile a draw uses: in combat those the applied record names, so a profile switch never lands
+-- mid-fight (Fable R4 settings W4); else the live choice.
+function Core.ActiveSpec()
+  local record = Layout.Record()
+  if Lockdown.InCombat() and record ~= nil then
+    return record.spec
   end
+  return spec.name
 end
 
-local function loadSettings()
-  if type(LightwellDB) ~= "table" then
-    LightwellDB = {}
+function Core.ProfileName()
+  local record = Layout.Record()
+  if Lockdown.InCombat() and record ~= nil then
+    return record.profileName
   end
-  local db = LightwellDB
-  db.schema = SCHEMA
-  if type(db.features) ~= "table" then
-    db.features = {}
-  end
-  copyDefaults(db, Core.DEFAULTS)
-  if db.tankName ~= nil and type(db.tankName) ~= "string" then
-    db.tankName = nil
-  end
-  if db.layout ~= "holy" and db.layout ~= "prot" then
-    db.layout = "auto"
-  end
-  return db
+  return Profile.NameFor(spec.name)
+end
+
+function Core.Profile()
+  return Profile.Get(Core.ProfileName())
+end
+
+-- The families drawn, for features that put a border on the first of a set.
+local function members(profile)
+  local record = Layout.Record()
+  local hidden = (Lockdown.InCombat() and record ~= nil) and record.settings.hidden or profile.hidden
+  return Layout.Members(snapshot, hidden)
 end
 
 function Core.Context()
+  local profile = Core.Profile()
   return {
     now = now(),
     combat = combat,
     snapshot = snapshot,
-    settings = settings,
-    layout = layout.name,
+    settings = profile,
+    db = db,
+    spec = Core.ActiveSpec(),
+    members = members(profile),
     healKit = ns.HealKit.Read(),
   }
 end
 
--- Picks the layout (Layout.Choose) from the pin, the talent trees or the spells, and keeps what decided.
-function Core.ChooseLayout()
+-- Picks the spec (Layout.Choose) from the pin, the talent trees or the spells, and keeps what decided.
+function Core.ChooseSpec()
   local points, why = Read.TreePoints()
-  layout = { points = points, why = why }
-  layout.name, layout.rule = Layout.Choose(snapshot, settings.layout, points)
-  return layout
+  spec = { points = points, why = why }
+  spec.name, spec.rule = Layout.Choose(snapshot, db.pin, points)
+  return spec
 end
 
-function Core.Layout()
-  return layout
+function Core.Spec()
+  return spec
 end
 
 -- A short reply to a slash command, shown as a HUD row for a few seconds instead of in chat.
@@ -133,12 +125,12 @@ function Core.Notice(text)
 end
 
 -- Every new alert key in rows plays the warning sound once, when sound is on.
-local function playAlerts(rows)
+local function playAlerts(rows, profile)
   local current = {}
   for _, row in ipairs(rows) do
     if row.alert ~= nil then
       current[row.alert] = true
-      if not alerted[row.alert] and settings.sound and PlaySound ~= nil and SOUNDKIT ~= nil then
+      if not alerted[row.alert] and profile.sound and PlaySound ~= nil and SOUNDKIT ~= nil then
         pcall(PlaySound, SOUNDKIT.RAID_WARNING)
       end
     end
@@ -160,9 +152,10 @@ function Core.Redraw()
   pending = false
   local ctx = Core.Context()
   local rows = {}
-  local states = Features.Gate(snapshot, settings)
+  local states = Features.Gate(snapshot, ctx.settings)
   local patches = Features.Patches(ctx, states, Core.notes)
-  local shown = ns.Icons.Render(layout.name, snapshot, patches)
+  local shown = ns.Icons.Render({ snapshot = snapshot, profile = ctx.settings, profileName = Core.ProfileName(),
+    perSpec = db.perSpec, pin = db.pin, spec = ctx.spec }, patches)
   for _, state in ipairs(states) do
     if state.active and state.feature.view ~= nil then
       local ok, list = pcall(state.feature.view, ctx, state.feature.state)
@@ -175,10 +168,10 @@ function Core.Redraw()
       end
     end
   end
-  playAlerts(rows)
+  playAlerts(rows, ctx.settings)
   -- With the text panel off it still shows a slash command's short reply, alone, for a few seconds.
   local panel = {}
-  for _, row in ipairs(settings.text and rows or {}) do
+  for _, row in ipairs(ctx.settings.text and rows or {}) do
     panel[#panel + 1] = row
   end
   if notice ~= nil and notice.expires > ctx.now then
@@ -214,33 +207,58 @@ local function redrawSoon()
   C_Timer.After(COALESCE, Core.Redraw)
 end
 
-function Core.Detect()
-  snapshot = Spells.Detect(snapshot)
-  Core.ChooseLayout()
+-- One walk of the spellbook and the per-family check. A walk only reads, so it runs in combat too; the plan and
+-- the buttons wait for the layout job after the fight.
+function Core.Detect(event)
+  snapshot = Spells.Detect(snapshot, ns.Book.Read(Spells.byName))
+  Core.walks.count = Core.walks.count + 1
+  Core.walks.last = { at = now(), event = event or "PLAYER_LOGIN" }
+  if Lockdown.InCombat() then
+    Core.walks.inCombat = Core.walks.inCombat + 1
+  end
+  Core.ChooseSpec()
   return snapshot
+end
+
+local function walkWhenQuiet()
+  local at = now()
+  if at - walk.last < Core.WALK_AFTER - 1e-6 and at - walk.first < Core.WALK_CAP then
+    C_Timer.After(Core.WALK_AFTER - (at - walk.last), walkWhenQuiet)
+    return
+  end
+  walk.queued, walk.first = false, nil
+  Core.Detect(walk.event)
+  Core.Redraw()
+end
+
+function Core.DetectSoon(event)
+  local at = now()
+  walk.first, walk.last, walk.event = walk.first or at, at, event
+  if not walk.queued then
+    walk.queued = true
+    C_Timer.After(Core.WALK_AFTER, walkWhenQuiet)
+  end
 end
 
 function Core.Snapshot()
   return snapshot
 end
 
-function Core.Settings()
-  return settings
+function Core.Db()
+  return db
 end
 
 function Core.Handle(event, ...)
   if Core.DETECT_EVENTS[event] then
-    Core.Detect()
-  elseif event == "PLAYER_REGEN_DISABLED" then
+    Core.DetectSoon(event)
+  end
+  if event == "PLAYER_REGEN_DISABLED" then
     combat = true
   elseif event == "PLAYER_REGEN_ENABLED" then
     combat = false
-    ns.Lockdown.Flush()
+    Lockdown.Flush()
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
     groupSet = Group.Set()
-    if event == "PLAYER_ENTERING_WORLD" then
-      Core.ChooseLayout()
-    end
   elseif event == "UNIT_AURA" and not groupSet[(...)] then
     return
   end
@@ -269,6 +287,7 @@ local function register(event)
   if not ok then
     Core.failedEvents[#Core.failedEvents + 1] = event
   end
+  return ok
 end
 
 local function registerAll()
@@ -289,22 +308,27 @@ local function registerAll()
       register(event)
     end
   end
+  for _, event in ipairs(Core.PROBE_EVENTS) do
+    if register(event) then
+      pcall(frame.UnregisterEvent, frame, event)
+    end
+  end
 end
 
 local COMMANDS = {}
 
 function COMMANDS.report()
-  ns.Window.OpenReport(settings, ns.Report.Text)
+  ns.Window.OpenReport(db, ns.Report.Text)
 end
 COMMANDS[""] = COMMANDS.report
 
 function COMMANDS.options()
-  ns.Options.Open(settings)
+  ns.Options.Open(Core.Profile())
 end
 
 function COMMANDS.tank(rest)
   if rest == "clear" then
-    settings.tankName = nil
+    db.tankName = nil
     return Core.Notice(Text.TANK_CLEARED)
   end
   local name = rest ~= "" and rest or (Read.UnitExists("target") and Read.UnitName("target"))
@@ -312,13 +336,27 @@ function COMMANDS.tank(rest)
     return Core.Notice(Text.TANK_USAGE)
   end
   local unit, found = Group.Find(name)
-  settings.tankName = found or name
-  Core.Notice(string.format(unit and Text.TANK_SET or Text.TANK_ABSENT, settings.tankName))
+  db.tankName = found or name
+  Core.Notice(string.format(unit and Text.TANK_SET or Text.TANK_ABSENT, db.tankName))
 end
 
--- A short reply, with "applies when combat ends" when the secure part had to wait.
+-- A short reply naming the profile written, with "applies when combat ends" when the secure part had to wait.
 local function reply(text, ran)
+  text = string.format(Text.IN_PROFILE, text, Core.ProfileName())
   Core.Notice(ran == false and string.format(Text.AFTER_COMBAT, text) or text)
+end
+Core.Reply = reply
+
+-- Saves a profile value and, when it changes the layout, relayouts through the secure queue.
+function Core.SetValue(key, value, layout)
+  local kept = Profile.Set(Profile.NameFor(spec.name), key, value)
+  ns.Zoom.Update()
+  local ran = true
+  if layout then
+    ran = ns.Icons.Relayout()
+  end
+  Core.Redraw()
+  return kept, ran
 end
 
 -- /lw move <x> <y> moves the icons' feet point; /lw move text <x> <y> moves the text panel.
@@ -329,66 +367,76 @@ function COMMANDS.move(rest)
     return Core.Notice(Text.MOVE_USAGE)
   end
   local spot = { x = tonumber(x), y = tonumber(y) }
-  local ran
   if panel then
-    settings.hud = spot
+    db.textPanel = spot
     ns.Hud.Place(spot)
-  else
-    settings.icons = spot
-    ran = ns.Icons.Place(spot)
+    return Core.Notice(string.format(Text.MOVED, spot.x, spot.y))
   end
-  reply(string.format(Text.MOVED, spot.x, spot.y), ran)
+  local kept = Core.SetValue("icons", spot, true)
+  reply(string.format(Text.MOVED, kept.x, kept.y), ns.Icons.Place(kept))
 end
 
-function COMMANDS.layout(rest)
+-- Profile operations change many keys at once, so they are refused in combat (Fable R4 settings 2, W4).
+local function refusedInCombat()
+  if Lockdown.InCombat() then
+    Core.Notice(Text.NOT_IN_COMBAT)
+    return true
+  end
+  return false
+end
+Core.RefusedInCombat = refusedInCombat
+
+function COMMANDS.spec(rest)
   local word = rest:lower()
   if word ~= "holy" and word ~= "prot" and word ~= "auto" then
-    return Core.Notice(Text.LAYOUT_USAGE)
+    return Core.Notice(Text.SPEC_USAGE)
   end
-  settings.layout = word
-  Core.ChooseLayout()
+  if refusedInCombat() then
+    return
+  end
+  db.pin = word
+  Core.ChooseSpec()
+  ns.Zoom.Update()
+  ns.Icons.Place(Core.Profile().icons)
   Core.Redraw()
-  reply(string.format(Text.LAYOUT_SET, word, layout.name), #ns.Lockdown.Pending() == 0)
+  Core.Notice(string.format(Text.SPEC_SET, word, Text.SPEC_NAMES[spec.name]))
 end
+COMMANDS.layout = COMMANDS.spec
 
 -- /lw zoom on|off: the HUD follows the camera distance, or keeps the fixed layout. No word: the state.
 function COMMANDS.zoom(rest)
   local word = rest:lower()
   if word ~= "on" and word ~= "off" then
     local state = ns.Zoom.Current()
-    return Core.Notice(string.format(Text.ZOOM_USAGE, settings.zoom and Text.ON or Text.OFF, tostring(state.source)))
+    return Core.Notice(string.format(Text.ZOOM_USAGE, Core.Profile().zoom and Text.ON or Text.OFF, tostring(state.source)))
   end
-  settings.zoom = word == "on"
-  ns.Zoom.Update()
-  reply(settings.zoom and Text.ZOOM_ON or Text.ZOOM_OFF, ns.Icons.Relayout())
+  local _, ran = Core.SetValue("zoom", word == "on", true)
+  reply(word == "on" and Text.ZOOM_ON or Text.ZOOM_OFF, ran)
 end
 
 -- /lw click on|off: left-click casts, or the icons are click-through as before round 3.
 function COMMANDS.click(rest)
   local word = rest:lower()
   if word ~= "on" and word ~= "off" then
-    return Core.Notice(string.format(Text.CLICK_USAGE, settings.click and Text.ON or Text.OFF))
+    return Core.Notice(string.format(Text.CLICK_USAGE, Core.Profile().click and Text.ON or Text.OFF))
   end
-  settings.click = word == "on"
-  reply(settings.click and Text.CLICK_ON or Text.CLICK_OFF, ns.Icons.Relayout())
+  local _, ran = Core.SetValue("click", word == "on", true)
+  reply(word == "on" and Text.CLICK_ON or Text.CLICK_OFF, ran)
 end
 
 function COMMANDS.text(rest)
-  settings.text = rest:lower() == "on"
+  Core.SetValue("text", rest:lower() == "on")
   ns.Options.Refresh()
-  Core.Notice(settings.text and Text.TEXT_ON or Text.TEXT_OFF)
+  Core.Notice(Core.Profile().text and Text.TEXT_ON or Text.TEXT_OFF)
 end
 
 function COMMANDS.reset()
-  for key in pairs(settings) do
-    settings[key] = nil
+  if refusedInCombat() then
+    return
   end
-  copyDefaults(settings, Core.DEFAULTS)
-  settings.schema, settings.features = SCHEMA, {}
-  ns.Hud.Place(settings.hud)
-  local ran = ns.Icons.Place(settings.icons)
+  Profile.Reset(Core.ProfileName())
   ns.Zoom.Update()
-  Core.ChooseLayout()
+  local ran = ns.Icons.Place(Core.Profile().icons)
   ns.Options.Refresh()
   Core.Redraw()
   reply(Text.RESET, ran)
@@ -403,28 +451,22 @@ local SETTABLE = {
   warnlong = "warnLong",
 }
 
--- Clamped to the same range as the options steppers.
+-- Clamped to the same range as the settings sliders.
 function COMMANDS.set(rest)
   local name, value = rest:match("^(%a+)%s+(%d+%.?%d*)$")
   local key = name and SETTABLE[name:lower()]
   if key == nil then
     return Core.Notice(Text.SET_USAGE)
   end
-  value = tonumber(value)
-  for _, number in ipairs(ns.Options.NUMBERS) do
-    if number.key == key then
-      value = math.max(number.min, math.min(number.max, value))
-    end
-  end
-  settings[key] = value
+  local kept = Core.SetValue(key, tonumber(value))
   ns.Options.Refresh()
-  Core.Notice(string.format(Text.SET_DONE, name:lower(), value))
+  Core.Notice(string.format(Text.SET_DONE, name:lower(), kept))
 end
 
 function COMMANDS.sound(rest)
-  settings.sound = rest == "on"
+  Core.SetValue("sound", rest == "on")
   ns.Options.Refresh()
-  Core.Notice(settings.sound and Text.SOUND_ON or Text.SOUND_OFF)
+  Core.Notice(Core.Profile().sound and Text.SOUND_ON or Text.SOUND_OFF)
 end
 
 function Core.Slash(message)
@@ -435,23 +477,26 @@ function Core.Slash(message)
   end
   handler(rest)
 end
+Core.COMMANDS = COMMANDS
 
 local function start()
-  settings = loadSettings()
+  db = Profile.Load()
   Spells.Localize()
-  Core.Detect()
+  Core.Detect("PLAYER_LOGIN")
   combat = Read.InCombat()
   groupSet = Group.Set()
-  ns.Icons.Build(settings)
-  ns.Zoom.Start(settings)
-  ns.Hud.Build(settings)
+  ns.Icons.Build(Core.Profile().icons)
+  ns.Zoom.Start(Core.Profile)
+  ns.Hud.Build(db)
   registerAll()
   SLASH_LIGHTWELL1 = "/lw"
   SLASH_LIGHTWELL2 = "/lightwell"
   SlashCmdList.LIGHTWELL = Core.Slash
   local _, shown = Core.Redraw()
-  print(string.format(Text.LOADED, shown, layout.name))
+  print(string.format(Text.LOADED, shown, Text.SPEC_NAMES[spec.name]))
 end
+
+Lockdown.OnFlush(Layout.Drop)
 
 frame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_LOGIN" then

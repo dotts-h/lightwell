@@ -40,7 +40,7 @@ function Hud.Build(settings)
   panel:SetFrameStrata("MEDIUM")
   panel:SetClampedToScreen(true)
   panel:SetSize(MIN_WIDTH, ROW + 2 * PAD)
-  Hud.Place(settings.hud)
+  Hud.Place(settings.textPanel)
   panel:Hide()
   Hud.panel = panel
 end
@@ -68,7 +68,7 @@ end
 
 local function spellID(key, snapshot)
   local spell = snapshot[key]
-  return spell and spell.id or Spells.byKey[key].ids[1]
+  return spell and spell.id or Spells.TopID(key)
 end
 
 -- Draws the rows; hides the panel when there are none.

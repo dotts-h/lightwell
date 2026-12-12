@@ -13,7 +13,7 @@ ns.Features.Register({
   events = { "UNIT_AURA", "GROUP_ROSTER_UPDATE", "PLAYER_FOCUS_CHANGED" },
   view = function(ctx, state)
     local status, unit, aura = Group.FindAura(Spells.Name("oath"), "HELPFUL|PLAYER")
-    local tankUnit, tankName = Group.Tank(ctx.settings, state.lastHolder)
+    local tankUnit, tankName = Group.Tank(ctx.db, state.lastHolder)
     if status == "secret" or (status == "none" and tankUnit ~= nil and Read.Visible(tankUnit) ~= true) then
       return { { text = Text.OATH_UNKNOWN, tone = "info", spell = "oath" } }
     end
@@ -47,7 +47,7 @@ ns.Features.Register({
   end,
   icons = function(ctx, state)
     local status, unit, aura = Group.FindAura(Spells.Name("oath"), "HELPFUL|PLAYER")
-    local tankUnit = Group.Tank(ctx.settings, state.lastHolder)
+    local tankUnit = Group.Tank(ctx.db, state.lastHolder)
     if status == "secret" or (status == "none" and tankUnit ~= nil and Read.Visible(tankUnit) ~= true) then
       return { oath = { lit = "unknown", text = Text.UNKNOWN_NAME } }
     end
@@ -61,7 +61,7 @@ ns.Features.Register({
     return { oath = { lit = true, text = Text.Time(left), tone = low and "warn" or nil, glow = offTank or nil, missing = low or nil } }
   end,
   lines = function(ctx, state)
-    local _, tankName, source = Group.Tank(ctx.settings, state.lastHolder)
+    local _, tankName, source = Group.Tank(ctx.db, state.lastHolder)
     return { string.format(Text.OATH_TANK_LINE, tankName or Text.NONE, source or Text.NONE) }
   end,
 })

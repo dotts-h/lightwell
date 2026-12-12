@@ -4,13 +4,12 @@ local function icons()
   return Harness.ns.Icons
 end
 
--- The keys on screen, sorted, or only those in one group ("row", "left", "right").
+-- The keys on screen, sorted, or only those in one planner group ("auras", "buffs", "heals", "strike", "guard").
 local function shown(group)
   local keys = {}
   for key in pairs(icons().shown or {}) do
     local slot = icons().Widget(key).slot
-    local where = slot.size == 36 and "row" or (slot.x < 0 and "left" or "right")
-    if group == nil or group == where then
+    if group == nil or group == slot.group then
       keys[#keys + 1] = key
     end
   end
@@ -18,17 +17,23 @@ local function shown(group)
   return keys
 end
 
--- The keys of one group in screen order: left to right on a line, top to bottom in a column.
+-- The keys of one group in slot order: column by column (or line by line), then down the column or along the line.
 local function ordered(group)
   local keys = shown(group)
   table.sort(keys, function(a, b)
     local sa, sb = icons().Widget(a).slot, icons().Widget(b).slot
-    if sa.x ~= sb.x then
-      return (group == "left") ~= (sa.x < sb.x)
+    if sa.cell ~= sb.cell then
+      return sa.cell < sb.cell
     end
-    return sa.y > sb.y
+    return sa.index < sb.index
   end)
   return keys
+end
+
+-- A learn event: one walk 0.2 s after the burst, then the redraw.
+local function learned(event)
+  Harness.Fire(event or "SPELLS_CHANGED")
+  Harness.Advance(0.3)
 end
 
 local function widget(key)
@@ -54,7 +59,7 @@ end
 
 local LEVEL_13 = {
   "bop", "devotion", "divineProtection", "hammer", "holyLight", "holyStrike", "judgement", "layOnHands", "might",
-  "purify", "righteousFury", "seal",
+  "purify", "righteousFury", "sealCrusader", "sealRighteousness",
 }
 
 describe("the icon HUD at level 13, Protection", function()
@@ -62,21 +67,28 @@ describe("the icon HUD at level 13, Protection", function()
     Harness.Login()
   end)
 
-  it("shows exactly the 12 icons a level-13 Paladin has learned", function()
+  it("shows exactly the 13 icons this level-13 Paladin has learned, every seal its own icon", function()
     assert.are.same(LEVEL_13, shown())
   end)
 
-  it("puts the rotation under the feet, buffs on the left and defence on the right", function()
-    assert.are.same({ "seal", "judgement", "holyStrike", "hammer" }, ordered("row"))
-    assert.are.same({ "righteousFury", "devotion", "might" }, ordered("left"))
-    assert.are.same({ "divineProtection", "bop", "layOnHands", "holyLight", "purify" }, ordered("right"))
+  it("fills the four groups from the spellbook, in the family order", function()
+    assert.are.same({ "devotion" }, ordered("auras"))
+    assert.are.same({ "sealRighteousness", "sealCrusader", "righteousFury", "might" }, ordered("buffs"))
+    assert.are.same({ "holyLight" }, ordered("heals"))
+    assert.are.same({ "judgement", "holyStrike", "hammer" }, ordered("strike"))
+    assert.are.same({ "divineProtection", "bop", "layOnHands", "purify" }, ordered("guard"))
   end)
 
-  it("centres the row on the feet point and gives each left family its own column", function()
-    local first, last = widget("seal").slot, widget("hammer").slot
-    assert.are.equal(0, first.x + last.x, "the row is centred")
-    assert.is_true(widget("devotion").slot.x == widget("righteousFury").slot.x)
-    assert.is_true(widget("might").slot.x < widget("devotion").slot.x, "Blessings start the next column outward")
+  it("places the groups around the clear zone: Buffs then Auras left, Heals then Guard right, Strike centred under", function()
+    assert.are.same({ -248, 150 }, { widget("sealRighteousness").slot.x, widget("sealRighteousness").slot.y })
+    assert.are.same({ -248, 114 }, { widget("sealCrusader").slot.x, widget("sealCrusader").slot.y })
+    assert.are.equal(-284, widget("righteousFury").slot.x, "the Blessing shelf starts the next column outward")
+    assert.are.equal(-340, widget("devotion").slot.x, "Auras one gap outward of Buffs")
+    assert.are.equal(248, widget("holyLight").slot.x)
+    assert.are.equal(304, widget("divineProtection").slot.x, "Guard one gap outward of Heals")
+    local first, last = widget("judgement").slot, widget("hammer").slot
+    assert.are.equal(0, first.x + last.x, "the Strike line is centred")
+    assert.are.equal(-86, first.y)
   end)
 
   it("draws native action-button icons with the spell's own art and a template cooldown", function()
@@ -87,33 +99,30 @@ describe("the icon HUD at level 13, Protection", function()
   end)
 
   it("says how many icons show in its one load line", function()
-    assert.are.same({ "Lightwell ready: 12 icons, prot layout. /lw report" }, Harness.Printed())
+    assert.are.same({ "Lightwell ready: 13 icons, Protection spec. /lw report" }, Harness.Printed())
   end)
 
   it("adds Consecration when it is learned, without a reload", function()
     Harness.World().known[26573] = true
-    Harness.Fire("SPELLS_CHANGED")
-    Harness.Flush()
-    assert.are.same({ "seal", "judgement", "holyStrike", "consecration", "hammer" }, ordered("row"))
+    learned()
+    assert.are.same({ "judgement", "holyStrike", "consecration", "hammer" }, ordered("strike"))
   end)
 
   it("adds Retribution Aura, Holy Shield and Swift Judgement as they are learned", function()
     for _, id in ipairs({ 7294, 20925, 1310994 }) do
       Harness.World().known[id] = true
     end
-    Harness.Fire("SPELLS_CHANGED")
-    Harness.Flush()
-    assert.are.same({ "seal", "judgement", "swiftJudgement", "holyStrike", "holyShield", "hammer" }, ordered("row"))
-    assert.are.same({ "righteousFury", "devotion", "retribution", "might" }, ordered("left"))
+    learned()
+    assert.are.same({ "judgement", "swiftJudgement", "holyStrike", "holyShield", "hammer" }, ordered("strike"))
+    assert.are.same({ "devotion", "retribution" }, ordered("auras"))
   end)
 
   it("draws Cleanse in Purify's place once learned", function()
     Harness.World().known[4987] = true
-    Harness.Fire("SPELLS_CHANGED")
-    Harness.Flush()
+    learned()
     assert.is_true(icons().shown.cleanse)
     assert.is_nil(icons().shown.purify)
-    assert.matches("Purify: hidden, replaced by a learned upgrade", reportText(), 1, true)
+    assert.matches("Purify: no icon, replaced by a learned upgrade", reportText(), 1, true)
   end)
 
   it("sweeps a spell on cooldown and leaves the global cooldown alone", function()
@@ -139,7 +148,7 @@ describe("buff state on the icons", function()
   end)
 
   it("dims the seal, the aura, the Blessing and Righteous Fury while none is up", function()
-    for _, key in ipairs({ "seal", "devotion", "might", "righteousFury" }) do
+    for _, key in ipairs({ "sealRighteousness", "devotion", "might", "righteousFury" }) do
       assert.is_true(widget(key).icon.desaturated, key)
       assert.are.equal(0.5, widget(key).frame.alpha, key)
     end
@@ -151,7 +160,7 @@ describe("buff state on the icons", function()
     aura("Blessing of Might", { left = 3000 })
     aura("Righteous Fury", { left = 1700 })
     refresh()
-    for _, key in ipairs({ "seal", "devotion", "might", "righteousFury" }) do
+    for _, key in ipairs({ "sealRighteousness", "devotion", "might", "righteousFury" }) do
       assert.is_false(widget(key).icon.desaturated, key)
       assert.are.equal(1, widget(key).frame.alpha, key)
     end
@@ -187,7 +196,7 @@ describe("buff state on the icons", function()
     Harness.World().combat = true
     Harness.Fire("PLAYER_REGEN_DISABLED")
     refresh()
-    for _, key in ipairs({ "seal", "devotion", "righteousFury" }) do
+    for _, key in ipairs({ "sealRighteousness", "devotion", "righteousFury" }) do
       assert.are.equal("unknown", widget(key).lit, key)
       assert.is_false(widget(key).icon.desaturated, key)
       assert.is_false(widget(key).missing, key)
@@ -237,14 +246,14 @@ describe("range and mana tints", function()
   end)
 end)
 
-describe("the layout choice", function()
+describe("the spec choice", function()
   it("switches to Holy when Holy has more points than the other trees together", function()
     Harness.Holy(function(world)
       world.trees = { 31, 5, 15 }
     end)
-    assert.are.equal("holy", Harness.ns.Core.Layout().name)
-    assert.are.same({ "holyShock", "holyLight", "flash", "divineFavor", "layOnHands", "cleanse", "judgement" }, ordered("row"))
-    assert.matches("Layout: Holy, by rule 2", reportText(), 1, true)
+    assert.are.equal("holy", Harness.ns.Core.Spec().name)
+    assert.are.same({ "holyLight", "flash", "holyShock", "divineFavor", "vigil", "oath" }, ordered("heals"))
+    assert.matches("Spec: Holy, by rule 2", reportText(), 1, true)
     assert.matches("Talent points read: Holy 31, Protection 5, Retribution 15", reportText(), 1, true)
   end)
 
@@ -252,20 +261,20 @@ describe("the layout choice", function()
     Harness.Holy(function(world)
       world.trees = { 20, 21, 0 }
     end)
-    assert.are.equal("prot", Harness.ns.Core.Layout().name)
+    assert.are.equal("prot", Harness.ns.Core.Spec().name)
     Harness.Login(function(world)
       world.trees = { 0, 0, 0 }
     end)
-    assert.are.equal("prot", Harness.ns.Core.Layout().name)
-    assert.are.equal(2, Harness.ns.Core.Layout().rule)
+    assert.are.equal("prot", Harness.ns.Core.Spec().name)
+    assert.are.equal(2, Harness.ns.Core.Spec().rule)
   end)
 
   it("falls back to the spells when the trees are unreadable", function()
     Harness.Holy(function(world)
       world.trees = "secret"
     end)
-    assert.are.equal("holy", Harness.ns.Core.Layout().name)
-    assert.are.equal(3, Harness.ns.Core.Layout().rule)
+    assert.are.equal("holy", Harness.ns.Core.Spec().name)
+    assert.are.equal(3, Harness.ns.Core.Spec().rule)
     assert.matches("talent trees unreadable (secret)", reportText(), 1, true)
   end)
 
@@ -273,31 +282,29 @@ describe("the layout choice", function()
     Harness.Holy(function(world)
       world.trees = { 0, 5, 0 }
     end)
-    assert.are.equal("prot", Harness.ns.Core.Layout().name)
+    assert.are.equal("prot", Harness.ns.Core.Spec().name)
     Harness.World().trees = { 11, 0, 0 }
-    Harness.Fire("PLAYER_TALENT_UPDATE")
-    Harness.Flush()
-    assert.are.equal("holy", Harness.ns.Core.Layout().name)
-    assert.is_true(icons().shown.holyShock)
+    learned("PLAYER_TALENT_UPDATE")
+    assert.are.equal("holy", Harness.ns.Core.Spec().name)
+    assert.is_true(icons().shown.holyShock, "one geometry: both specs draw every spell they know")
   end)
 
-  it("obeys /lw layout until /lw layout auto", function()
+  it("obeys /lw spec (and its old name /lw layout) until /lw spec auto", function()
     Harness.Holy(function(world)
       world.trees = { 31, 5, 15 }
     end)
     Harness.Slash("/lw layout prot")
     Harness.Flush()
-    assert.are.equal("prot", Harness.ns.Core.Layout().name)
-    assert.is_nil(icons().shown.holyShock)
+    assert.are.equal("prot", Harness.ns.Core.Spec().name)
     assert.matches("by rule 1", reportText(), 1, true)
-    Harness.Slash("/lw layout auto")
+    Harness.Slash("/lw spec auto")
     Harness.Flush()
-    assert.are.equal("holy", Harness.ns.Core.Layout().name)
+    assert.are.equal("holy", Harness.ns.Core.Spec().name)
     assert.are.equal(1, #Harness.Printed(), "the commands answer on screen, not in chat")
   end)
 end)
 
-describe("the Holy layout", function()
+describe("a level-60 Holy Paladin", function()
   before_each(function()
     Harness.Holy(function(world)
       world.trees = { 31, 5, 15 }
@@ -306,9 +313,13 @@ describe("the Holy layout", function()
     end)
   end)
 
-  it("places the healer's kit", function()
-    assert.are.same({ "seal", "devotion", "concentration", "might", "wisdom", "kings" }, ordered("left"))
-    assert.are.same({ "bop", "divineProtection", "divineShield", "hammer", "oath", "vigil" }, shown("right"))
+  it("fills the same four groups with the healer's kit", function()
+    assert.are.same({ "devotion", "concentration" }, ordered("auras"))
+    assert.are.same({ "sealRighteousness", "sealCrusader", "sealLight", "sealWisdom", "righteousFury", "might", "wisdom", "kings" },
+      ordered("buffs"))
+    assert.are.same({ "holyLight", "flash", "holyShock", "divineFavor", "vigil", "oath" }, ordered("heals"))
+    assert.are.same({ "judgement", "holyStrike", "hammer" }, ordered("strike"))
+    assert.are.same({ "divineProtection", "divineShield", "bop", "layOnHands", "cleanse" }, ordered("guard"))
   end)
 
   it("puts Oath of Light on its icon: lit with time left, a glow when the tank lacks it", function()
@@ -413,7 +424,7 @@ describe("click-through", function()
     Harness.Fire("SPELL_UPDATE_COOLDOWN")
     Harness.Flush()
     assert.is_false(judgement.holder:IsShown())
-    assert.matches("Judgement: hidden, a frame took the mouse", reportText(), 1, true)
+    assert.matches("Judgement: no icon, a frame took the mouse", reportText(), 1, true)
   end)
 
   it("lives without a glow when the client refuses the spell-alert template", function()
@@ -446,8 +457,9 @@ describe("review fixes (unit 2)", function()
     Harness.Flush()
     assert.are.same(LEVEL_13, shown())
     assert.are.same({ "CENTER", UIParent, "CENTER", 0, -100 }, { icons().root:GetPoint(1) })
-    assert.are.same({ x = 0, y = -160 }, LightwellDB.hud, "the text panel keeps its v1 point")
-    assert.is_false(LightwellDB.text)
+    assert.are.same({ x = 0, y = -160 }, LightwellDB.textPanel, "the text panel keeps its v1 point")
+    assert.is_false(LightwellDB.shared.text)
+    assert.is_false(LightwellDB.shared.features.mana, "a v1 feature switch moves into the shared profile")
   end)
 
   it("keeps the icon whose client call fails as last drawn, and says why", function()
@@ -470,7 +482,7 @@ describe("review fixes (unit 2)", function()
     Harness.Login(function(world)
       world.failMask = true
     end)
-    assert.are.same({ "Lightwell ready: 0 icons, prot layout. /lw report" }, Harness.Printed())
+    assert.are.same({ "Lightwell ready: 0 icons, Protection spec. /lw report" }, Harness.Printed())
     assert.matches("Hidden for the session, its build failed: judgement", reportText(), 1, true)
     Harness.Advance(1)
     assert.are.same({}, shown())
@@ -502,12 +514,11 @@ describe("the report's icon list", function()
   it("lists the layout, each shown icon with its spell ID, and why each other is hidden", function()
     Harness.Login()
     local text = reportText()
-    assert.matches("Layout: Protection, by rule 3", text, 1, true)
-    assert.matches("Judgement: shown, id 20271", text, 1, true)
-    assert.matches("Holy Strike: shown, id 678", text, 1, true)
-    assert.matches("Consecration: hidden, not learned", text, 1, true)
-    assert.matches("Concentration Aura: hidden, not learned", text, 1, true)
-    assert.matches("Fire Resistance Aura: hidden, not learned", text, 1, true)
+    assert.matches("Spec: Protection, by rule 3", text, 1, true)
+    assert.matches("Group Utilities strike (1 of 2 lines): Judgement 20271 (check)", text, 1, true)
+    assert.matches("Holy Strike 678 (check)", text, 1, true)
+    assert.matches("Group Auras (1 of 2 columns): Devotion Aura 465 (check)", text, 1, true)
+    assert.matches("Overflow: none", text, 1, true)
   end)
 
   it("keeps the text panel off by default and brings it back with /lw text on", function()
