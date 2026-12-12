@@ -125,7 +125,6 @@ describe("a seal swap in a fight", function()
     assert.are.equal(20287, widget("seal").icon.texture)
     local castAt = Harness.World().time
     cast(20162)
-    auraEvent(Harness.Secret({}))
     assert.are.equal(20162, widget("seal").icon.texture, "the icon shows Seal of the Crusader")
     assertLit("seal")
     local sweep = widget("seal").cooldown.duration
@@ -145,7 +144,7 @@ describe("a seal swap in a fight", function()
       end
       return { name = Harness.CATALOG[spell], spellID = spell, iconID = spell }
     end
-    Harness.ns.Spells.byKey.sealCrusader.ids = { 21082 }
+    Harness.ns.Spells.byID[20305] = nil
     cast(20305)
     assert.are.equal("sealCrusader", Harness.ns.Auras.Group("seal").key)
   end)
@@ -323,5 +322,23 @@ describe("other aura reads in a fight", function()
     auraEvent(Harness.Secret({}))
     assert.are.equal("unknown", widget("oath").lit)
     assert.is_nil(widget("oath").glowing and true or nil, "no 'tank lacks the Oath' glow")
+  end)
+end)
+
+describe("buff expiry redraws", function()
+  it("schedules one redraw per buff expiry however often the buffs are read", function()
+    login()
+    buffsUp()
+    for _ = 1, 20 do
+      auraEvent()
+    end
+    local furyEnds = Harness.World().auras.player[1].expirationTime
+    local due = 0
+    for _, timer in ipairs(Harness.World().timers) do
+      if timer.every == nil and math.abs(timer.at - furyEnds - 0.2) < 1e-6 then
+        due = due + 1
+      end
+    end
+    assert.are.equal(1, due)
   end)
 end)

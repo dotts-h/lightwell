@@ -7,7 +7,7 @@ local Spells = ns.Spells
 -- cast. Forever hides your auras from addons in a fight (a lookup by name answers nil, an indexed read raises),
 -- so a record is fed, in order, by a plain read while auras are open, UNIT_AURA's payload, your own cast
 -- (UNIT_SPELLCAST_SUCCEEDED), and what was last known. A hidden read never turns a buff off: "none" is said
--- only by a readable list, a plain payload removal or a plain lookup while auras are open.
+-- only by a list read while auras are open, or a plain payload removal.
 local Auras = {}
 ns.Auras = Auras
 
@@ -34,6 +34,7 @@ local byKey = {}
 for _, group in ipairs(Auras.GROUPS) do
   byKey[group.key] = group
   group.record = { state = "unknown", via = "none" }
+  group.learned = {}
   for _, key in ipairs(group.keys) do
     groupOf[key] = group
   end
@@ -57,12 +58,13 @@ local function matchKey(group, aura)
   return nil, group.prefix ~= nil and name:sub(1, #group.prefix) == group.prefix
 end
 
-local function lengthFor(group, length)
+-- The length a buff's last plain read gave, per spell key (a Blessing and its Greater differ).
+local function lengthFor(group, key, length)
   if length ~= nil and length > 0 then
-    group.learned = length
+    group.learned[key or ""] = length
     return length
   end
-  return group.learned or group.fallback
+  return group.learned[key or ""] or group.fallback
 end
 
 -- A matched aura as the group's record, or nil when it is not the group's. key: the buff a lookup by name already
@@ -76,7 +78,7 @@ local function record(group, aura, via, now, key, fresh)
   key = matched or key
   local expires = Read.Plain(aura.expirationTime, "number")
   local rawLength = Read.Plain(aura.duration, "number")
-  local length = lengthFor(group, rawLength)
+  local length = lengthFor(group, key, rawLength)
   expires = expires ~= nil and expires > 0 and expires or nil
   if expires == nil and fresh and rawLength ~= 0 and length ~= nil then
     expires = now + length
@@ -115,16 +117,10 @@ local function scan(filter, now, open, how)
   return scans[filter]
 end
 
--- Whether a list with none of the group's buffs in it can be believed: the client's own answer decides; without
--- one, out of combat, or when other buffs read plainly.
-local function believable(result, open, how)
-  if result.status ~= "plain" then
-    return false
-  end
-  if how == "client" then
-    return open
-  end
-  return open or #result.list > 0
+-- Whether a list with none of the group's buffs in it can be believed: only a plain list while auras are open.
+-- A plain partial list in a fight is never taken as "none" (Fable R3 M1 warning 1).
+local function believable(result, open)
+  return result.status == "plain" and open
 end
 
 local function fromScan(group, now, open, how)
@@ -139,7 +135,7 @@ local function fromScan(group, now, open, how)
       end
     end
   end
-  return nil, believable(result, open, how)
+  return nil, believable(result, open)
 end
 
 local function fromName(group, now)
@@ -210,12 +206,13 @@ local function fromPayload(group, info, now)
   return nil, hidden
 end
 
+-- One redraw per expiry, kept on the group so a fresh record of the same buff schedules no second timer.
 local function wakeAt(group, now)
   local current = group.record
-  if current.state ~= "on" or current.expires == nil or current.wake == current.expires then
+  if current.state ~= "on" or current.expires == nil or group.wake == current.expires then
     return
   end
-  current.wake = current.expires
+  group.wake = current.expires
   C_Timer.After(math.max(0, current.expires - now) + ENDING, function()
     ns.Core.Redraw()
   end)
@@ -297,7 +294,7 @@ end
 Auras.casts = { plain = 0, secret = 0 }
 
 local function castGroup(group, ctx, key, spellID)
-  local length = group.learned or group.fallback
+  local length = group.learned[key] or group.fallback
   group.record = {
     state = "on",
     key = key,

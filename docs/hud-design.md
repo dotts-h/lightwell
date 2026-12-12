@@ -227,3 +227,66 @@ One Seal icon replaces the per-seal icons. It shows the active seal's art and a 
 **Proof.** `spec/combat_auras_spec.lua` runs with the harness's `foreverCombat` world: a nil by name and a raise on indexed reads, in combat, with `InCombatLockdown()` true. It failed on 06754ec with the exact screenshot states and passes now.
 
 **Not verified in the client.** Whether `UNIT_SPELLCAST_SUCCEEDED`'s spell ID is plain in a fight. HealKit's `HoTs.lua` relies on it, and the report line `Your casts this session: N plain, M secret` will show it.
+
+## Round 3: zoom, click-to-cast and timers
+
+Horia asked for two things on 12 Dec 2026. The HUD should hug the character when zoomed in or indoors, and the icons should be clickable with cooldowns shown, "especially the buffs". This reverses the earlier rule that icons are click-through. Only the icon buttons take the mouse, and the player's own click is the only thing that casts.
+
+### API evidence
+
+| API | Use | Evidence | Status |
+|---|---|---|---|
+| `GetCameraZoom()` | the zoom source | HealKit `Showcase.lua:588` calls it on this client. warcraft.wiki.gg API_GetCameraZoom (saved in `_research/r3`) says it returns the set zoom and ignores collisions | in-client reference use; the value range is probe-only |
+| `GetCVar("cameraDistanceMaxZoomFactor")` | probe only (the max zoom) | wiki; not called by any reference | UNVERIFIED-IN-CLIENT, probe |
+| `C_NamePlate.GetNamePlateForUnit("player")` | probe only (a personal nameplate to follow) | classic_era `NamePlateDocumentation.lua` lists it; Classic has no personal nameplate by default | UNVERIFIED-IN-CLIENT, probe |
+| `CVAR_UPDATE` | not used; zoom is polled | HealKit `Config.lua:2249` registers it | not needed |
+| `SecureActionButtonTemplate`, `type`/`spell`/`unit` attributes | the click-to-cast icon | Moonwell `Buffs.lua:493-506` and HealKit `BuffHelper.lua:1650-1652` on this client; classic_era `SecureTemplates.lua:387-395` (`spell` by name means `CastSpellByName`, the highest rank) | in-client reference use |
+| `RegisterForClicks("AnyUp", "AnyDown")` and `useOnKeyDown = false` | one cast per click, on mouse up | Moonwell `Buffs.lua:506`; HealKit `Config.lua:1054`; `SecureTemplates.lua:790-808` (a mouse press never uses key-down) | in-client reference use |
+| `SetPassThroughButtons("RightButton")` | right-drag still turns the camera when it starts on an icon | HealKit `Bindings.lua:190-191` (out of combat, in `pcall`) | in-client reference use |
+| `GameTooltip:SetSpellByID` | hover tooltip | HealKit `FrameAuras.lua:131`, `Config.lua:569` | in-client reference use |
+| `CooldownFrameTemplate` countdown numbers | spell cooldown numbers | Horia's 12 Dec screenshot shows the client's own numbers on Seal (13) and Judgement (9) | seen in client |
+| `InCombatLockdown()` | the lockdown gate | wiki API_InCombatLockdown (saved): Show, Hide, attributes and anchors are blocked on protected frames, their parents and the frames they are anchored to | docs, matching Moonwell `Frames.lua:61-120` |
+
+### Zoom
+
+`Zoom.lua` probes each candidate at login and in the report. For each it records whether it exists, the value's type and a sample. The source is `GetCameraZoom` when it answers a plain number. Without one the HUD keeps the fixed layout and the report says so.
+
+A 0.1 s ticker reads the zoom. It does nothing when the value moved less than 0.05 yd. Otherwise:
+
+- t = clamp((zoom - NEAR) / (FAR - NEAR), 0, 1)
+- spread = lerp(SPREAD_NEAR, 1, t)
+- scale = lerp(SCALE_NEAR, 1, t)
+
+| Constant | Value | Why |
+|---|---|---|
+| `NEAR` | 2 yd | about the closest third-person zoom |
+| `FAR` | 15 yd | Horia's "outside looks ok": from here out, the exact fixed layout |
+| `SPREAD_NEAR` | 2.2 | the icon offsets from the feet point are multiplied by this, so the ring opens around a model that fills the screen |
+| `SCALE_NEAR` | 1.3 | the icons grow a little with the model |
+| `STEP` | 0.05 yd | smaller moves are ignored |
+
+At zoom 15 or more, both factors are exactly 1, so the layout is byte-for-byte the fixed one. `/lw zoom off` uses factors of 1 too. `/lw move` still moves the feet point, and the spread applies around it. No camera function is hooked or called. Reading `GetCameraZoom` is the only contact.
+
+### Secure icons
+
+Each spell icon is one `SecureActionButtonTemplate` button from the single factory `Icons.NewButton`. It is a child of the plain, mouse-off root, at the icon's size. It sets these attributes:
+
+- `type1 = "spell"`, with `spell1` the rank-free spell name, which casts the highest known rank;
+- `useOnKeyDown = false`;
+- `unit1 = "player"` for seals, auras, Righteous Fury and Blessings;
+- no unit for the rest, so they act on the target like an action button, and a helpful spell with no friendly target follows the client's own auto self-cast.
+
+The left button casts. The right button passes through to the world. The visual icon (textures, sweep, text, border, glow) is a plain child frame of the button with the mouse off. The Seal icon casts the seal it shows (the last one tracked out of combat). Mana and consumables cast nothing.
+
+### Combat lockdown
+
+- A button is created, shown, hidden, moved, scaled or given attributes only out of combat. In combat that work goes to `Lockdown.Run(name, fn)`: one job per name, the last write wins, and the jobs run in order on `PLAYER_REGEN_ENABLED`. The jobs are `build`, `attributes` and `layout`.
+- The root is a parent of protected frames, so it is never moved, shown or hidden in combat either. `/lw move`, `/lw layout`, `/lw zoom` and the options nudges save the setting at once. They queue the layout and say "after combat" in one short HUD line.
+- In combat the visual frames change freely: texture, desaturation, colour, alpha, cooldown and text. An icon that would hide goes to alpha 0 until combat ends, and its button stays clickable (an invisible button is a known limit). An icon that newly appears in combat waits for the end of combat.
+- Zoom changes in combat coalesce into one `layout` job.
+- There are no hooks, no Blizzard globals written and no secure snippets.
+
+### Timers and states
+
+- **Spell cooldowns.** The client's sweep with its own numbers. The GCD alone shows nothing, as before.
+- **Buff icons** (seal, aura, Righteous Fury, Blessings). The sweep comes from the aura's expiry and length in `Auras.lua`, never a hardcoded duration. The client's numbers are hidden, and the icon's own text shows `59`, `1:30` or `12m`. The text turns warn-red in the last 10 s for a buff under 5 minutes long, and in the last 60 s for a longer one (`/lw set warnshort` and `/lw set warnlong`). A missing buff is grey with the orange warn border (the same border as before, now drawn as thin strips). A buff that can't be read is unknown, drawn lit with `?`.
