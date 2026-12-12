@@ -41,7 +41,7 @@ Core.DETECT_EVENTS = {
 }
 
 Core.BASE_EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
-  "SPELL_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }
+  "SPELL_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED" }
 
 -- Events about the player only, registered with RegisterUnitEvent.
 Core.PLAYER_EVENTS = {
@@ -240,6 +240,11 @@ function Core.Handle(event, ...)
     return
   end
   local ctx = Core.Context()
+  if event == "UNIT_SPELLCAST_SUCCEEDED" and (...) == "player" then
+    ns.Auras.Cast(ctx, select(3, ...))
+  elseif event == "UNIT_AURA" and (...) == "player" then
+    ns.Auras.Refresh(ctx, select(2, ...))
+  end
   for _, feature in ipairs(Features.list) do
     local handler = feature.on[event]
     if handler ~= nil then

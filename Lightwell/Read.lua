@@ -116,9 +116,28 @@ function Read.Known(spellID)
   return value == true
 end
 
--- "plain" and the aura, "none", or "secret" (also for a missing API or an error).
+-- Whether auras are readable, and who said so: "client" (C_Secrets.ShouldAurasBeSecret answered plainly) or
+-- "combat" (no answer, so out of combat only, as Huntledge's Read.aurasOpen). While they are not, Forever
+-- answers a lookup by name with nil for an aura that is up and raises on an indexed read.
+function Read.AurasOpen()
+  local secrets = C_Secrets
+  local fn = type(secrets) == "table" and api(secrets.ShouldAurasBeSecret) or nil
+  if fn ~= nil then
+    local ok, hidden = pcall(fn)
+    if ok and not isSecret(hidden) and type(hidden) == "boolean" then
+      return not hidden, "client"
+    end
+  end
+  return Read.InCombat() == false, "combat"
+end
+
+-- "plain" and the aura, "none", or "secret" (also for a missing API, an error, or a nil while auras are hidden:
+-- the 06754ec in-combat bug read that nil as "none" and greyed every buff icon).
 function Read.Aura(unit, name, filter)
   local aura, status = call("table", api(C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName), unit, name, filter)
+  if status == "none" and not Read.AurasOpen() then
+    status = "hidden"
+  end
   note("aura", status == "none" and "plain" or status)
   if status == "plain" then
     return "plain", aura
@@ -127,20 +146,6 @@ function Read.Aura(unit, name, filter)
     return "none"
   end
   return "secret"
-end
-
--- Whether the client says auras are readable: true, false, or nil when it gives no plain answer. While they
--- are not, a lookup by name answers nil for an aura that is up (Huntledge's Read.aurasOpen).
-function Read.AurasOpen()
-  local secrets = C_Secrets
-  local fn = type(secrets) == "table" and api(secrets.ShouldAurasBeSecret) or nil
-  if fn ~= nil then
-    local ok, hidden = pcall(fn)
-    if ok and not isSecret(hidden) and type(hidden) == "boolean" then
-      return not hidden
-    end
-  end
-  return nil
 end
 
 -- One aura on unit by its instance ID, when the client hands a plain table; else nil.
@@ -177,6 +182,11 @@ end
 
 -- The first harmful aura the player can dispel on unit ("HARMFUL|RAID"), as Read.Aura answers.
 function Read.Dispellable(unit)
+  local open, how = Read.AurasOpen()
+  if not open and how == "client" then
+    note("dispel", "hidden")
+    return "secret"
+  end
   local aura, status = call("table", api(C_UnitAuras and C_UnitAuras.GetAuraDataByIndex), unit, 1, "HARMFUL|RAID")
   note("dispel", status == "none" and "plain" or status)
   if status == "plain" then

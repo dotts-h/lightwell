@@ -10,6 +10,7 @@ Text.lua
 Read.lua
 Spells.lua
 Layout.lua
+Auras.lua
 Group.lua
 HealKit.lua
 Values.lua

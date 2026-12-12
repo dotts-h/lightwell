@@ -96,13 +96,15 @@ local function cover(frame, layer, name)
   return texture
 end
 
--- Four flat edges just inside the frame, tinted: the static warn border.
+-- Four flat strips just inside the frame, tinted: the static warn border. Each strip is pinned at both corners
+-- of its side and given its thickness. 06754ec pinned the same edge twice and left the other undefined, which
+-- the client drew as a solid orange square over the icon.
 local function border(frame, width, color)
   local sides = {
-    { "TOPLEFT", "TOPRIGHT", 0, -width },
-    { "BOTTOMLEFT", "BOTTOMRIGHT", 0, width },
-    { "TOPLEFT", "BOTTOMLEFT", width, 0 },
-    { "TOPRIGHT", "BOTTOMRIGHT", -width, 0 },
+    { "TOPLEFT", "TOPRIGHT", "SetHeight" },
+    { "BOTTOMLEFT", "BOTTOMRIGHT", "SetHeight" },
+    { "TOPLEFT", "BOTTOMLEFT", "SetWidth" },
+    { "TOPRIGHT", "BOTTOMRIGHT", "SetWidth" },
   }
   local pieces = {}
   for index, side in ipairs(sides) do
@@ -110,11 +112,8 @@ local function border(frame, width, color)
     atlas(piece, Icons.KIT.flat)
     piece:SetVertexColor(color[1], color[2], color[3])
     piece:SetPoint(side[1], frame, side[1], 0, 0)
-    if index <= 2 then
-      piece:SetPoint(side[2], frame, side[2], 0, side[4])
-    else
-      piece:SetPoint(side[2], frame, side[2], side[3], 0)
-    end
+    piece:SetPoint(side[2], frame, side[2], 0, 0)
+    piece[side[3]](piece, width)
     piece:Hide()
     pieces[index] = piece
   end
@@ -247,6 +246,11 @@ end
 local function sweep(widget, spellID, patch)
   local cooldown = widget.cooldown
   local plain = Read.Cooldown(spellID)
+  if patch.auraAt ~= nil and (plain == nil or plain.duration == 0) then
+    cooldown:SetCooldown(patch.auraAt[1], patch.auraAt[2])
+    widget.sweep = "aura"
+    return
+  end
   if plain ~= nil then
     if plain.duration > 0 then
       cooldown:SetCooldown(plain.start, plain.duration)
@@ -308,13 +312,14 @@ local function paintTint(widget, key, spellID)
   end
 end
 
-local function texture(key, spell, patch)
+-- A tracker without art of its own keeps the art it last drew; only a first draw falls back to the item.
+local function texture(key, spell, patch, drawn)
   local icon = Layout.ICONS[key]
   if patch.texture ~= nil then
     return patch.texture
   end
   if icon.tracker then
-    return Read.ItemIcon(icon.item)
+    return drawn or Read.ItemIcon(icon.item)
   end
   return Read.SpellTexture(spell.id)
 end
@@ -326,8 +331,8 @@ local function paint(key, snapshot, patch)
     return nil
   end
   local spell = snapshot[key]
-  local art = texture(key, spell, patch)
-  if art ~= widget.art then
+  local art = texture(key, spell, patch, widget.art)
+  if art ~= nil and art ~= widget.art then
     widget.icon:SetTexture(art)
     widget.art = art
   end
@@ -383,7 +388,8 @@ local function draw()
   local visible = Layout.Visible(last.layout, last.snapshot, last.patches)
   local seen = {}
   local row, flank = Icons.GROUPS.row, Icons.GROUPS.flank
-  -- One icon's failing client call hides that icon for the session; the rest still draw.
+  -- A build that fails hides that icon for the session. A paint that fails keeps the icon as last drawn, so
+  -- one bad read never greys or blanks it, and the error goes to the report.
   local function put(key, size, x, y)
     if broken[key] ~= nil then
       return
@@ -392,9 +398,12 @@ local function draw()
     if not ok then
       if widgets[key] == nil then
         broken[key] = tostring(widget)
-      else
+      elseif widgets[key].slot == nil then
         failed[key] = tostring(widget)
         pcall(hide, widgets[key])
+      else
+        failed[key] = tostring(widget)
+        seen[key] = true
       end
     elseif widget ~= nil then
       place(widget, size, x, y)

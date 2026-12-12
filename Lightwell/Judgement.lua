@@ -12,11 +12,12 @@ local SHORT = {
   judgementJustice = "JoJ",
 }
 
--- The seal on you, as Seal.lua read it: its name and seconds left, or nil and whether the read was unknown.
+-- The seal on you, as Auras.lua tracks it: its name and seconds left, or nil and whether the read was unknown.
 local function activeSeal(ctx)
-  local seal = ns.Seal.Refresh(ctx)
+  ns.Auras.Refresh(ctx)
+  local seal = ns.Auras.Group("seal")
   if seal.state == "on" then
-    return seal.name or Text.UNKNOWN_NAME, ns.Seal.Left(ctx.now)
+    return seal.name or Text.UNKNOWN_NAME, ns.Auras.Left("seal", ctx.now)
   end
   return nil, nil, seal.state == "unknown"
 end

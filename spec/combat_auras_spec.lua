@@ -104,9 +104,10 @@ describe("buff icons in a fight, while Forever hides your auras", function()
     end
   end)
 
-  it("reads no aura by index while they are hidden, so the client raises nothing", function()
+  it("reads no aura by index while the client says they are secret, so it raises nothing", function()
     login()
     buffsUp()
+    _G.C_Secrets = { ShouldAurasBeSecret = function() return Harness.World().combat end }
     enterCombat()
     local before = Harness.World().indexReads or 0
     auraEvent(Harness.Secret({}))
@@ -122,14 +123,15 @@ describe("a seal swap in a fight", function()
     enterCombat()
     Harness.Advance(10)
     assert.are.equal(20287, widget("seal").icon.texture)
+    local castAt = Harness.World().time
     cast(20162)
     auraEvent(Harness.Secret({}))
     assert.are.equal(20162, widget("seal").icon.texture, "the icon shows Seal of the Crusader")
     assertLit("seal")
     local sweep = widget("seal").cooldown.duration
-    assert.are.equal(Harness.World().time - 0.11, sweep.start, "the timer restarts at the cast")
+    assert.is_true(math.abs(castAt - sweep.start) < 1e-6, "the timer restarts at the cast")
     assert.are.equal(30, sweep.length, "with the length the last plain seal read gave")
-    assert.are.equal("sealCrusader", Harness.ns.Seal.Current().key)
+    assert.are.equal("sealCrusader", Harness.ns.Auras.Group("seal").key)
   end)
 
   it("follows a cast of a rank only the name can place", function()
@@ -145,7 +147,7 @@ describe("a seal swap in a fight", function()
     end
     Harness.ns.Spells.byKey.sealCrusader.ids = { 21082 }
     cast(20305)
-    assert.are.equal("sealCrusader", Harness.ns.Seal.Current().key)
+    assert.are.equal("sealCrusader", Harness.ns.Auras.Group("seal").key)
   end)
 
   it("ignores another player's cast and casts that are not buffs", function()
@@ -155,7 +157,7 @@ describe("a seal swap in a fight", function()
     Harness.Fire("UNIT_SPELLCAST_SUCCEEDED", "party1", "Cast-guid", 20162)
     cast(20271)
     Harness.Flush()
-    assert.are.equal("sealRighteousness", Harness.ns.Seal.Current().key)
+    assert.are.equal("sealRighteousness", Harness.ns.Auras.Group("seal").key)
   end)
 end)
 
@@ -203,15 +205,33 @@ describe("an error in the buff update", function()
     login()
     buffsUp()
     enterCombat()
-    _G.C_Spell.GetSpellTexture = function()
-      error("texture read exploded")
+    local Read = Harness.ns.Read
+    Read.Auras = function()
+      error("aura scan exploded")
+    end
+    Read.Usable = function()
+      error("usable read exploded")
     end
     auraEvent(Harness.Secret({}))
     Harness.Advance(1)
     for _, key in ipairs(BUFF_KEYS) do
       assertLit(key)
     end
-    assert.matches("texture read exploded", Harness.ns.Report.Text(), 1, true)
+    local text = Harness.ns.Report.Text()
+    assert.matches("aura scan exploded", text, 1, true)
+    assert.matches("usable read exploded", text, 1, true)
+  end)
+
+  it("never blanks an icon's art when the client gives no texture", function()
+    login()
+    buffsUp()
+    enterCombat()
+    _G.C_Spell.GetSpellTexture = function()
+      return nil
+    end
+    cast(20162)
+    assert.are.equal(20287, widget("seal").icon.texture, "the last art stays when the new one cannot be read")
+    assertLit("devotion")
   end)
 end)
 
@@ -282,10 +302,26 @@ describe("the report after a fight", function()
     auraEvent(Harness.Secret({}))
     cast(20162)
     local text = Harness.ns.Report.Text()
-    assert.matches("Buff read Devotion Aura: on, spell 10290", text, 1, true)
+    assert.matches("Buff read Aura: on, spell 10290 (Devotion Aura rank 2), via scan, kept through hidden reads", text, 1, true)
     assert.matches("Buff read Seal: on, spell 20162 (Seal of the Crusader rank 2), via cast", text, 1, true)
     assert.matches("filter HELPFUL|PLAYER", text, 1, true)
     assert.matches("in combat yes", text, 1, true)
     assert.matches("auras hidden", text, 1, true)
+  end)
+end)
+
+describe("other aura reads in a fight", function()
+  it("shows the Oath on the tank as unknown, never missing, while auras are hidden", function()
+    Harness.Holy(function(world)
+      world.foreverCombat = true
+    end)
+    Harness.Party({ { "party1", "Tankard", { role = "TANK" } } })
+    Harness.Aura("party1", { name = "Oath of Light", fromPlayer = true, left = 3000 })
+    auraEvent()
+    assert.is_true(widget("oath").lit)
+    enterCombat()
+    auraEvent(Harness.Secret({}))
+    assert.are.equal("unknown", widget("oath").lit)
+    assert.is_nil(widget("oath").glowing and true or nil, "no 'tank lacks the Oath' glow")
   end)
 end)

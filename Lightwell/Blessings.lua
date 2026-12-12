@@ -11,7 +11,6 @@ local LOW = 5 * 60
 local LIMIT = 5
 
 local LONG = { "might", "wisdom", "kings", "sanctuary", "greaterMight", "greaterWisdom", "greaterKings", "greaterSanctuary" }
-local OWN = { might = "greaterMight", wisdom = "greaterWisdom", kings = "greaterKings", sanctuary = "greaterSanctuary" }
 local OWN_ORDER = { "might", "wisdom", "kings", "sanctuary" }
 
 -- "plain" and seconds left on the unit's long Blessing, "none", or "secret".
@@ -68,15 +67,11 @@ end
 -- the first known Blessing when, out of combat, you have no long Blessing at all.
 local function icons(ctx, state)
   local patches, known = {}, {}
+  ns.Auras.Refresh(ctx)
   for _, key in ipairs(OWN_ORDER) do
     if Spells.Known(ctx.snapshot, key) then
       known[key] = true
-      local status = Read.Aura("player", Spells.Name(key), "HELPFUL")
-      if status ~= "plain" then
-        local greater = Read.Aura("player", Spells.Name(OWN[key]), "HELPFUL")
-        status = greater == "plain" and "plain" or (status == "secret" or greater == "secret") and "secret" or "none"
-      end
-      patches[key] = { lit = status == "plain" or (status == "secret" and "unknown") or false }
+      patches[key] = ns.Auras.Patch(key)
     end
   end
   if ctx.combat ~= false or next(known) == nil then

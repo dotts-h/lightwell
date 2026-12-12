@@ -28,27 +28,29 @@ Spells.LIST = {
   { key = "hammer", name = "Hammer of Justice", ids = { 10308, 5589, 5588, 853 }, source = "wh, 4 ranks" },
   { key = "consecration", name = "Consecration", ids = { 20924, 20923, 20922, 20116, 26573 }, source = "wh, 5 ranks" },
   { key = "holyShield", name = "Holy Shield", ids = { 1239570, 20928, 20927, 20925 }, source = "wh, 4 ranks" },
-  { key = "righteousFury", name = "Righteous Fury", ids = { 25780 }, source = "wh" },
-  { key = "sealRighteousness", name = "Seal of Righteousness", ids = { 20293, 20292, 20291, 20290, 20289, 20288, 20287, 20154, 21084 },
-    seal = true, source = "wh, 8 ranks and 21084" },
-  { key = "sealCrusader", name = "Seal of the Crusader", ids = { 20308, 20307, 20306, 20305, 20162, 21082 }, seal = true,
+  { key = "righteousFury", name = "Righteous Fury", ids = { 25780, 407627 }, source = "wh 25780 (level 10), 407627 (level 1)" },
+  { key = "sealRighteousness", name = "Seal of Righteousness", ranks = { 20154, 20287, 20288, 20289, 20290, 20291, 20292, 20293 },
+    extra = { 21084 }, seal = true, source = "wh, 8 ranks and 21084" },
+  { key = "sealCrusader", name = "Seal of the Crusader", ranks = { 21082, 20162, 20305, 20306, 20307, 20308 }, seal = true,
     source = "wh, 6 ranks" },
-  { key = "sealLight", name = "Seal of Light", ids = { 20349, 20348, 20347, 20165 }, seal = true, source = "wh, 4 ranks" },
-  { key = "sealWisdom", name = "Seal of Wisdom", ids = { 20357, 20356, 20166 }, seal = true, source = "wh, 3 ranks" },
-  { key = "sealFury", name = "Seal of Fury", ids = { 20423, 20422, 20421, 20419, 20163, 1311656, 1311649 }, seal = true,
+  { key = "sealLight", name = "Seal of Light", ranks = { 20165, 20347, 20348, 20349 }, seal = true, source = "wh, 4 ranks" },
+  { key = "sealWisdom", name = "Seal of Wisdom", ranks = { 20166, 20356, 20357 }, seal = true, source = "wh, 3 ranks" },
+  { key = "sealFury", name = "Seal of Fury", ranks = { 1311649, 1311656, 20163, 20419, 20421, 20422, 20423 }, seal = true,
     source = "wh, 7 ranks (Forever ranks at 10 and 18)" },
   { key = "sealJustice", name = "Seal of Justice", ids = { 20164 }, seal = true, source = "wh" },
-  { key = "sealCommand", name = "Seal of Command", ids = { 20920, 20919, 20918, 20915, 20375 }, seal = true, source = "wh, 5 ranks" },
-  { key = "might", name = "Blessing of Might", ids = { 25291, 19740 }, blessing = true, source = "wh 25291; classic 19740" },
-  { key = "wisdom", name = "Blessing of Wisdom", ids = { 25290, 19742 }, blessing = true, source = "wh 25290; classic 19742" },
+  { key = "sealCommand", name = "Seal of Command", ranks = { 20375, 20915, 20918, 20919, 20920 }, seal = true, source = "wh, 5 ranks" },
+  { key = "might", name = "Blessing of Might", ranks = { 19740, 19834, 19835, 19836, 19837, 19838, 25291 }, blessing = true,
+    source = "wh, 7 ranks" },
+  { key = "wisdom", name = "Blessing of Wisdom", ranks = { 19742, 19850, 19852, 19853, 19854, 25290 }, blessing = true,
+    source = "wh, 6 ranks" },
   { key = "kings", name = "Blessing of Kings", ids = { 20217 }, blessing = true, source = "wh" },
   { key = "sanctuary", name = "Blessing of Sanctuary", ids = { 20911 }, blessing = true, source = "classic" },
-  { key = "greaterMight", name = "Greater Blessing of Might", ids = { 25916, 25782 }, blessing = true, source = "wh 25916" },
-  { key = "greaterWisdom", name = "Greater Blessing of Wisdom", ids = { 25918, 25894 }, blessing = true, source = "wh 25918" },
+  { key = "greaterMight", name = "Greater Blessing of Might", ranks = { 25782, 25916 }, blessing = true, source = "wh, 2 ranks" },
+  { key = "greaterWisdom", name = "Greater Blessing of Wisdom", ranks = { 25894, 25918 }, blessing = true, source = "wh, 2 ranks" },
   { key = "greaterKings", name = "Greater Blessing of Kings", ids = { 25898 }, blessing = true, source = "wh" },
   { key = "greaterSanctuary", name = "Greater Blessing of Sanctuary", ids = { 25899 }, blessing = true, source = "classic" },
-  { key = "devotion", name = "Devotion Aura", ids = { 10293, 465 }, aura = true, source = "wh 10293; classic 465" },
-  { key = "retribution", name = "Retribution Aura", ids = { 10301, 7294 }, aura = true, source = "wh 10301; classic 7294" },
+  { key = "devotion", name = "Devotion Aura", ranks = { 465, 10290, 643, 10291, 1032, 10292, 10293 }, aura = true, source = "wh, 7 ranks" },
+  { key = "retribution", name = "Retribution Aura", ranks = { 7294, 10298, 10299, 10300, 10301 }, aura = true, source = "wh, 5 ranks" },
   { key = "concentration", name = "Concentration Aura", ids = { 19746 }, aura = true, source = "wh" },
   { key = "shadowResistance", name = "Shadow Resistance Aura", ids = { 19896 }, aura = true, source = "wh" },
   { key = "frostResistance", name = "Frost Resistance Aura", ids = { 19898 }, aura = true, source = "wh" },
@@ -84,9 +86,26 @@ Spells.ITEMS = {
   lesserOil = { name = "Lesser Mana Oil", id = 20747, source = "wh" },
 }
 
+-- An entry with ranks lists them lowest first (Wowhead Forever's "Rank n"); its ids are the ranks highest first,
+-- then any extra ID. byID maps every listed ID to its entry and, for a ranked one, its rank.
 Spells.byKey = {}
+Spells.byID = {}
 for _, entry in ipairs(Spells.LIST) do
   Spells.byKey[entry.key] = entry
+  if entry.ranks ~= nil then
+    entry.ids = {}
+    for index = #entry.ranks, 1, -1 do
+      entry.ids[#entry.ids + 1] = entry.ranks[index]
+      Spells.byID[entry.ranks[index]] = { key = entry.key, rank = index }
+    end
+    for _, id in ipairs(entry.extra or {}) do
+      entry.ids[#entry.ids + 1] = id
+      Spells.byID[id] = { key = entry.key, rank = 1 }
+    end
+  end
+  for _, id in ipairs(entry.ids) do
+    Spells.byID[id] = Spells.byID[id] or { key = entry.key }
+  end
 end
 
 local function localName(name, id)

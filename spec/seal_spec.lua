@@ -15,7 +15,7 @@ local function seal()
 end
 
 local function current()
-  return Harness.ns.Seal.Current()
+  return Harness.ns.Auras.Group("seal")
 end
 
 -- Logs in knowing every seal's listed rank, so each one has a known spell behind it.
@@ -105,10 +105,10 @@ describe("the seal icon", function()
     local aura = put({ name = "Seal of Righteousness", spellId = 20154, left = 30, duration = 30 })
     auraEvent()
     assert.are.same({ start = aura.expirationTime - 30, length = 30 }, seal().cooldown.duration)
-    local before = Harness.ns.Seal.Left(Harness.World().time)
+    local before = Harness.ns.Auras.Left("seal", Harness.World().time)
     Harness.Advance(10)
     assert.are.same({ start = aura.expirationTime - 30, length = 30 }, seal().cooldown.duration)
-    assert.is_true(math.abs(before - 10 - Harness.ns.Seal.Left(Harness.World().time)) < 1e-6, "counts down")
+    assert.is_true(math.abs(before - 10 - Harness.ns.Auras.Left("seal", Harness.World().time)) < 1e-6, "counts down")
   end)
 
   it("shows a seal that never ends without a sweep, still lit", function()
@@ -242,13 +242,12 @@ describe("the seal in the text panel and the report", function()
     assert.is_true(found)
   end)
 
-  it("reports the seal state, how it was read and the buffs it saw", function()
+  it("reports the seal state and how it was read", function()
     login()
     put({ name = "Seal of Righteousness", spellId = 20154, left = 30 })
     auraEvent()
     local text = Harness.ns.Report.Text()
-    assert.matches("Seal: on, Seal of Righteousness (aura id 20154, read by scan)", text, 1, true)
-    assert.matches("Your buffs at the last seal read: Seal of Righteousness 20154", text, 1, true)
+    assert.matches("Buff read Seal: on, spell 20154 (Seal of Righteousness rank 1), via scan, found yes", text, 1, true)
   end)
 end)
 
@@ -324,7 +323,7 @@ describe("seal review fixes (Fable)", function()
     Harness.Advance(20)
     auraEvent({ updatedAuraInstanceIDs = { 77 } })
     assert.are.equal("on", current().state)
-    assert.is_true(math.abs(Harness.ns.Seal.Left(Harness.World().time) - 30) < 0.2)
+    assert.is_true(math.abs(Harness.ns.Auras.Left("seal", Harness.World().time) - 30) < 0.2)
   end)
 end)
 

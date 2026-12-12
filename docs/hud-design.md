@@ -200,3 +200,30 @@ v1 and the first HUD read each seal by name with `GetAuraDataBySpellName` and to
 4. otherwise keeps the last seal while its own timer runs, then shows "unknown" (`?`, full colour, no border).
 
 One Seal icon replaces the per-seal icons. It shows the active seal's art and a sweep from the aura's own expiry and duration (30 s), or the aura's duration object when its times are secret. The report prints the state, the read path and the buffs seen.
+
+## Your buffs in a fight (fix after Horia's 12 Dec test)
+
+**Symptom.** At level 13, in combat, the left block (Righteous Fury, Devotion Aura, Blessing of Might) went grey and half see-through. Devotion Aura's slot showed a solid orange square, and a seal swap did not change the Seal icon. The seal timer and the Judgement cooldown kept running.
+
+**Root cause.** `Read.Aura` (Read.lua, 06754ec lines 120-130) turned a `nil` from `C_UnitAuras.GetAuraDataBySpellName` into "none". On Forever, in a fight, that lookup answers `nil` for a buff that is up, and indexed or instance reads raise ("Auras cannot be accessed when secret while tainted"). The evidence is AKForeverCombatTimers `Buffs.lua:3-7`, as cited in Huntledge `docs/design/h2s-style.md:149`, Huntledge `Read.lua:796-797, 818-820, 902-905, 1085-1087`, and HealKit `HoTs.lua:1-7` ("Forever hides buffs from addons in combat"). The 06754ec build had no secure frames, so no taint or blocked action was involved. Two code paths then failed together:
+
+- `Buffs.lua` and `Blessings.lua` painted every buff "down": desaturated at 0.5 alpha, the grey block. `Buffs.lua` then flagged the aura family missing, which put the warn border on its first icon, Devotion Aura.
+- That border's four strips each pinned the same edge twice and left the other edge undefined. The client drew them as a solid orange square.
+- `Seal.lua` saw a raised scan, a nil by name and a hidden payload, so it kept the old seal while its timer ran. A swap was invisible, and the kept timer still counted down.
+
+**Fix.**
+
+- `Read.AurasOpen()` answers open or hidden, and who said so: the client (`C_Secrets.ShouldAurasBeSecret`) or the combat flag. `Read.Aura` calls a `nil` "none" only while auras are open. While the client plainly says auras are hidden, no indexed read runs, Cleanse's dispel scan included.
+- `Auras.lua` keeps one record per group: seal, aura, Righteous Fury, and each Blessing with its Greater Blessing. The same state model the seal used since 06754ec now serves every group. A record is fed, in order, by:
+  1. a plain scan or a plain lookup by name while auras are open;
+  2. UNIT_AURA's payload;
+  3. your own `UNIT_SPELLCAST_SUCCEEDED` with a plain spell ID (seal, aura and Righteous Fury only, since a Blessing may land on someone else);
+  4. the last known state.
+
+  A hidden read never turns a buff off. Timers use the length the last plain read gave. Seals fall back to 30 s.
+- Spell IDs cover every Wowhead Forever rank of the seals, auras, Blessings and Righteous Fury (`Spells.ranks`). An ID the table lacks still matches by the client's name for it.
+- Each group refreshes inside its own `pcall`, and an error keeps the last record. A paint that fails keeps the icon as last drawn. An unreadable texture never blanks the art, and a tracker never falls back to its item art once it has drawn. The report's **Your buffs, last read per icon** section shows each group's last read and error.
+
+**Proof.** `spec/combat_auras_spec.lua` runs with the harness's `foreverCombat` world: a nil by name and a raise on indexed reads, in combat, with `InCombatLockdown()` true. It failed on 06754ec with the exact screenshot states and passes now.
+
+**Not verified in the client.** Whether `UNIT_SPELLCAST_SUCCEEDED`'s spell ID is plain in a fight. HealKit's `HoTs.lua` relies on it, and the report line `Your casts this session: N plain, M secret` will show it.

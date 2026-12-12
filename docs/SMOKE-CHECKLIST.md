@@ -34,7 +34,7 @@ If a step fails, type `/lw report`, press **Copy**, press Ctrl+C, and paste the 
 ## 3. Buff state on the icons
 
 9. **Cast each seal you know, one after another** (at 13: Seal of Righteousness and Seal of the Crusader, plus Seal of Fury if your spellbook has it). Wait a few seconds between them.
-   *Expected:* after each cast the Seal icon under your feet **changes to that seal's picture**, lights up, and a dark sweep with numbers **counts down from 30**. Casting the next seal swaps the picture and restarts the sweep at 30. It never shows "No seal" or goes grey while a seal is on you, in or out of combat. In `/lw report` the line `Seal: on, <seal name> (aura id …, read by …)` names it. If it is wrong, the line under it, `Your buffs at the last seal read: …`, shows what the client gave. Copy the report and send it.
+   *Expected:* after each cast the Seal icon under your feet **changes to that seal's picture**, lights up, and a dark sweep with numbers **counts down from 30**. Casting the next seal swaps the picture and restarts the sweep at 30. It never shows "No seal" or goes grey while a seal is on you, in or out of combat. In `/lw report`, under **Your buffs, last read per icon**, the line `Buff read Seal: on, spell <ID> (<seal name> rank <n>), via …` names it. If it is wrong, copy the report and send it.
 10. Let the seal run out (30 s) out of combat.
     *Expected:* the Seal icon goes grey (it keeps the last seal's picture) with no border. If it shows `?` instead, the client hid your buffs at that moment. That is the "unknown" state, never "missing".
 11. Cast Devotion Aura.
@@ -45,6 +45,15 @@ If a step fails, type `/lw report`, press **Copy**, press Ctrl+C, and paste the 
     *Expected:* its icon lights up. Right-click the buff off: it goes grey again. Solo it never gets a border. In a group, Righteous Fury off gives it an orange border.
 14. With Devotion Aura up, let your seal run out and pull a mob.
     *Expected:* in combat with no seal, the Seal icon gets an orange border. It clears when you cast a seal. If the client hides your buffs in combat, it shows `?` and no border instead. It should never border while a seal is on you.
+
+### In combat (needs a target dummy or a mob)
+
+14a. **Enter combat with Righteous Fury, Devotion Aura and Blessing of Might up: all icons stay coloured with timers, no orange square.**
+    *Expected:* for the whole fight the left block stays in colour and fully opaque. Righteous Fury and Blessing of Might keep their countdown sweeps from before the pull. Devotion Aura has no timer (it never ends) and stays lit. No icon gets an orange border or turns into a solid orange square. The seal and Judgement keep updating as before.
+14b. **Swap seals in combat: the seal icon changes and the timer restarts.** In the same fight cast Seal of the Crusader, then Seal of Righteousness.
+    *Expected:* after each cast the Seal icon shows that seal's picture and its sweep restarts at the full length (30 s).
+14c. Right after the fight, type `/lw report` and press **Copy**.
+    *Expected:* the section **Your buffs, last read per icon** has one `Buff read …` line each for Seal, Aura, Righteous Fury and your Blessings. Each line names the spell and rank, `via` (scan, name, payload, cast), the duration, the expiry, the filter, `in combat yes/no`, `auras hidden/open` and `last error none`. The line `Your casts this session: N with a plain spell ID, M secret` should show M = 0. If 14a or 14b failed, paste this report with the step number. It shows exactly what the client gave in the fight.
 
 ## 4. Cooldowns, range and mana
 

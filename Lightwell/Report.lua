@@ -121,6 +121,11 @@ function Report.Lines()
     end
   end
 
+  add(Text.H_BUFF_READS)
+  for _, line in ipairs(ns.Auras.Lines(ctx.now)) do
+    add(line)
+  end
+
   add(Text.H_READS)
   local kinds = {}
   for kind in pairs(Read.paths) do

@@ -733,10 +733,10 @@ local function install()
       return nil
     end,
     GetAuraDataByIndex = function(token, index, filter)
+      W.indexReads = (W.indexReads or 0) + 1
       if hidden() then
         error(Harness.HIDDEN_AURA_ERROR)
       end
-      W.indexReads = (W.indexReads or 0) + 1
       local list = W.auras[token]
       if list == "secret" then
         return Harness.Secret({})
