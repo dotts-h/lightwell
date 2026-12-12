@@ -43,13 +43,14 @@ function Fade.Target(input)
   return math.min(input.state, factor), reason or "idle"
 end
 
+-- Each move takes its design time whatever its distance: up in 0.15 s, down in 0.6 s, a hover release in 0.15 s.
 local function step(elapsed)
   local moving = false
   for _, fader in pairs(faders) do
     local alpha, target = fader.alpha, fader.target
     if alpha ~= target then
-      local rate = alpha < target and 1 / Fade.UP or (fader.quick and 1 / Fade.UP or 1 / Fade.DOWN)
-      local move = rate * elapsed
+      local duration = alpha < target and Fade.UP or (fader.quick and Fade.UP or Fade.DOWN)
+      local move = math.max(math.abs(target - fader.from), 0.01) / duration * elapsed
       if math.abs(target - alpha) <= move then
         alpha = target
       else
@@ -60,7 +61,11 @@ local function step(elapsed)
       pcall(fader.region.SetAlpha, fader.region, alpha)
     end
   end
-  if not moving then
+  if hud.holdUntil ~= nil and GetTime() >= hud.holdUntil then
+    Fade.Update(hud.fade, GetTime())
+    moving = true
+  end
+  if not moving and hud.holdUntil == nil then
     driver:SetScript("OnUpdate", nil)
     driver.running = nil
   end
@@ -68,7 +73,7 @@ end
 
 local function start()
   if driver == nil then
-    driver = CreateFrame("Frame", nil, UIParent)
+    driver = CreateFrame("Frame")
   end
   if not driver.running then
     driver.running = true
@@ -78,15 +83,21 @@ local function start()
   end
 end
 
+local function snap(fader, alpha)
+  fader.alpha, fader.from = alpha, alpha
+  pcall(fader.region.SetAlpha, fader.region, alpha)
+end
+
 -- Registers or refreshes one faded region. fields: state, glow, warn, hover.
 function Fade.Track(key, region, fields)
   local fader = faders[key]
   if fader == nil or fader.region ~= region then
-    fader = { region = region, alpha = 1 }
+    fader = { region = region, new = true }
     faders[key] = fader
-    pcall(region.SetAlpha, region, 1)
   end
-  fader.state, fader.glow, fader.warn, fader.hover = fields.state or 1, fields.glow, fields.warn, fields.hover
+  local state = fields.state or 1
+  fader.changed = fader.changed or (fader.state ~= nil and fader.state ~= state)
+  fader.state, fader.glow, fader.warn, fader.hover = state, fields.glow, fields.warn, fields.hover
 end
 
 function Fade.Untrack(key)
@@ -98,27 +109,47 @@ local function attackable()
   return Read.UnitExists("target") and Read.CanAttack("target") and not Read.Dead("target")
 end
 
--- Recomputes every target from the fade value and starts the driver when any alpha must move.
+-- Recomputes every target and starts the driver when any alpha must move or a hold must end. A new region, or one
+-- whose state changed (a button going dim), snaps to its target, so a dead button never looks live (Fable R4B M2
+-- B2); only a change of the HUD factor eases.
 function Fade.Update(fade, now)
+  fade = fade or 0.4
   local combat = Lockdown.InCombat()
   local target = not combat and attackable()
-  hud.fade, hud.factor, hud.reason = fade, 1, combat and "combat" or (Fade.unlocked and "unlocked") or (target and "target") or nil
-  if hud.reason == nil then
-    hud.factor, hud.reason = fade, "idle"
+  local hudReason = combat and "combat" or (Fade.unlocked and "unlocked") or (target and "target") or nil
+  if hudReason ~= nil then
+    hud.lastFull = now
   end
+  local holding = hudReason == nil and hud.lastFull ~= nil and now - hud.lastFull < Fade.HOLD
+  hud.fade = fade
+  hud.reason = hudReason or (holding and "hold") or "idle"
+  hud.factor = hud.reason == "idle" and fade or 1
+  hud.holdUntil = nil
   local any = false
   for _, fader in pairs(faders) do
+    local lastFull = math.max(fader.lastFull or -math.huge, hud.lastFull or -math.huge)
     local goal, reason = Fade.Target({ combat = combat, target = target, unlocked = Fade.unlocked, fade = fade, state = fader.state,
-      glow = fader.glow, warn = fader.warn, hover = fader.hover, lastFull = fader.lastFull, now = now })
-    if reason ~= "hover" and reason ~= "hold" and reason ~= "idle" then
+      glow = fader.glow, warn = fader.warn, hover = fader.hover, lastFull = lastFull > -math.huge and lastFull or nil, now = now })
+    if reason == "glow" or reason == "warn" then
       fader.lastFull = now
+    end
+    if reason == "hold" then
+      local ends = lastFull + Fade.HOLD
+      hud.holdUntil = math.min(hud.holdUntil or ends, ends)
     end
     -- Hover skips the hold and ramps down quickly, until the alpha arrives (no trail of bright icons).
     fader.quick = reason == "idle" and (fader.reason == "hover" or (fader.quick and fader.alpha ~= goal)) or nil
+    if fader.target ~= goal then
+      fader.from = fader.alpha
+    end
     fader.reason, fader.target = reason, goal
+    if fader.new or fader.changed then
+      snap(fader, goal)
+      fader.new, fader.changed = nil, nil
+    end
     any = any or fader.alpha ~= goal
   end
-  if any then
+  if any or hud.holdUntil ~= nil then
     start()
   end
 end

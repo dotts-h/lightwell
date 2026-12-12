@@ -94,7 +94,7 @@ local function flyoutLine(flyout, book)
     spellID = okSlot and Read.Plain(spellID, "number") or nil
     if spellID ~= nil then
       local family = Families.byRank[spellID]
-      plain = plain or (family ~= nil and book.found[family.id] ~= nil)
+      plain = plain or (family ~= nil and (book.found or {})[family.id] ~= nil)
       parts[#parts + 1] = string.format(Text.FLYOUT_ONE, tostring(Read.Plain(name, "string") or (family and Families.byId[family.id].name) or "?"), spellID,
         Read.Plain(known, "boolean") and Text.KNOWN_WORD or Text.NOT_KNOWN_WORD)
     end
@@ -106,7 +106,7 @@ end
 -- The Spellbook section (docs/DESIGN-R4.md, Probe lines in /lw report).
 local function spellbookLines(add, snapshot)
   local book = snapshot.book or { status = "unreadable", found = {}, unlisted = {}, probe = {} }
-  local probe = book.probe
+  local probe = book.probe or {}
   local api = probe.api or ns.Book.Api()
   add(Text.H_SPELLBOOK)
   add(string.format(Text.BOOK_API, yes(api.GetNumSpellBookSkillLines), yes(api.GetSpellBookSkillLineInfo),
@@ -114,11 +114,11 @@ local function spellbookLines(add, snapshot)
     yes(api.GetSpellTabInfo), yes(api.GetSpellBookItemInfoGlobal)))
   local lines = {}
   for index, line in ipairs(probe.lines or {}) do
-    lines[#lines + 1] = string.format("%d %s %d", index, line.name, line.count)
+    lines[#lines + 1] = string.format("%d %s %d", index, tostring(line.name), tonumber(line.count) or 0)
   end
   add(string.format(Text.BOOK_LINE, #lines, table.concat(lines, ", "), probe.read or 0, probe.lowSkipped or 0, probe.lowErrors or 0,
     probe.futureSkipped or 0, probe.flyoutSkipped or 0, probe.passiveSkipped or 0, probe.secretItems or 0, tostring(probe.via or "rank IDs"),
-    book.status))
+    tostring(book.status)))
   if book.status == "unreadable" then
     add(string.format(Text.BOOK_UNREADABLE, tostring(probe.why or "?")))
   end
@@ -141,25 +141,29 @@ local function spellbookLines(add, snapshot)
   add(string.format(Text.KNOWN_BY, walk, checkOnly, #checkNames > 0 and (" (" .. table.concat(checkNames, ", ") .. ")") or "", walkOnly))
   local unlisted = {}
   for _, entry in ipairs(book.unlisted or {}) do
-    unlisted[#unlisted + 1] = string.format("%s %d", Families.byId[entry.id].name, entry.spellID)
+    local row = Families.byId[entry.id]
+    unlisted[#unlisted + 1] = string.format("%s %s", row and row.name or tostring(entry.id), tostring(entry.spellID))
   end
   add(string.format(Text.UNLISTED_LINE, #unlisted > 0 and table.concat(unlisted, ", ") or Text.NONE))
   local found = book.found and book.found.holyLight
   local byName = Read.SpellInfo(Spells.Name("holyLight"))
-  add(string.format(Text.RANK_CHECK, found and tostring(found.spellID) or Text.NONE, found and tostring(found.rankText) or "",
-    byName and tostring(byName.spellID) or Text.NONE, tostring(Read.Known(635))))
+  local heal = tostring(Spells.Name("holyLight"))
+  add(string.format(Text.RANK_CHECK, heal, found and tostring(found.spellID) or Text.NONE,
+    found and tostring(found.rankText) or "", heal, byName and tostring(byName.spellID) or Text.NONE,
+    tostring(Read.Known(635))))
   add(string.format(Text.EXORCISM_SET, tostring(probe.exorcismSet or "none")))
   local events = {}
   local failed = {}
-  for _, event in ipairs(ns.Core.failedEvents) do
+  for _, event in ipairs(ns.Core.failedEvents or {}) do
     failed[event] = true
   end
   for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP", "LEARNED_SPELL_IN_TAB" }) do
     events[#events + 1] = event .. " " .. (failed[event] and Text.REFUSED or Text.OK)
   end
-  local walks = ns.Core.walks
-  add(string.format(Text.EVENTS_LINE, table.concat(events, ", "), walks.last and string.format("%.1f", walks.last.at) or "?",
-    walks.last and walks.last.event or "?", walks.inCombat, walks.error or Text.NONE))
+  local walks = ns.Core.walks or {}
+  local lastWalk = walks.last or {}
+  add(string.format(Text.EVENTS_LINE, table.concat(events, ", "), tonumber(lastWalk.at) and string.format("%.1f", lastWalk.at) or "?",
+    tostring(lastWalk.event or "?"), tostring(walks.inCombat or 0), tostring(walks.error or Text.NONE)))
 end
 
 local function layoutLines(add, snapshot)
@@ -176,7 +180,10 @@ local function layoutLines(add, snapshot)
     add(string.format(Text.LAYOUT_NO_POINTS, tostring(info.why)))
   end
   local view = Icons.view
-  spellbookLines(add, snapshot)
+  local ok, err = pcall(spellbookLines, add, snapshot)
+  if not ok then
+    add(string.format(Text.PROBE_FAILED, tostring(err)))
+  end
   if view == nil then
     return
   end

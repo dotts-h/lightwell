@@ -441,12 +441,12 @@ function Read.CanAttack(unit)
   return call("boolean", UnitCanAttack, "player", unit) == true
 end
 
--- Whether the client holds the unit's auras: true, false (out of range), or nil when secret.
 -- true only for a plainly dead or ghost unit.
 function Read.Dead(unit)
   return call("boolean", api(UnitIsDeadOrGhost), unit) == true
 end
 
+-- Whether the client holds the unit's auras: true, false (out of range), or nil when secret.
 function Read.Visible(unit)
   return (call("boolean", UnitIsVisible, unit))
 end

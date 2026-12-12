@@ -438,7 +438,7 @@ end
 function COMMANDS.fade(rest)
   local word = rest:lower()
   local value = word == "off" and 1 or tonumber(word)
-  if value == nil then
+  if value == nil or value ~= value then
     return Core.Notice(string.format(Text.FADE_USAGE, Core.Profile().fade))
   end
   local kept = Core.SetValue("fade", value)
@@ -448,7 +448,7 @@ end
 -- /lw scale <0.7-1.4>: the icon size. It moves secure buttons, so in combat it waits for the layout job.
 function COMMANDS.scale(rest)
   local value = tonumber(rest)
-  if value == nil then
+  if value == nil or value ~= value then
     return Core.Notice(string.format(Text.SCALE_USAGE, Core.Profile().scale))
   end
   local kept, ran = Core.SetValue("scale", value, true)

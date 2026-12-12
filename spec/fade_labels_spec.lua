@@ -143,6 +143,69 @@ describe("the fade on the HUD", function()
   end)
 end)
 
+describe("fade review fixes (Fable R4B M2)", function()
+  it("draws the first frame after a load at its target, with no flash at full (B2)", function()
+    Harness.Login()
+    assert.are.equal(0.4, widget("judgement").frame.alpha)
+  end)
+
+  it("snaps a button that goes dim in combat, so it never looks live (B2)", function()
+    Harness.Login(function(world)
+      world.known[19896] = true
+    end)
+    enterCombat()
+    Harness.Advance(0.3)
+    Harness.World().known[19896] = false
+    Harness.Fire("SPELLS_CHANGED")
+    Harness.Advance(0.25)
+    assert.are.equal(0.5, widget("shadowResistance").frame.alpha, "no ease from 1 for a leaving button")
+  end)
+
+  it("keeps /lw report alive when a probe field is broken (B3)", function()
+    Harness.Login(function(world)
+      world.book = Harness.BookOf({ 635 })
+    end)
+    local book = ns().Core.Snapshot().book
+    book.probe.lines = { { name = nil, count = nil } }
+    book.unlisted = { { id = "nope", spellID = nil } }
+    ns().Core.walks.last = nil
+    local text = ns().Report.Text()
+    assert.matches("Spellbook: 1 lines (1 nil 0)", text, 1, true)
+    assert.matches("Fade:", text, 1, true)
+  end)
+
+  it("clears a hover when /lw click off takes the mouse away (W2)", function()
+    Harness.Login()
+    local holder = widget("judgement").holder
+    holder.scripts.OnEnter(holder)
+    Harness.Slash("/lw click off")
+    Harness.Advance(0.5)
+    assert.is_nil(holder.hover)
+    assert.are.equal(0.4, widget("judgement").frame.alpha)
+  end)
+
+  it("wakes itself when the hold ends, with no event and no redraw (B1)", function()
+    Harness.Login()
+    enterCombat()
+    leaveCombat()
+    Harness.Advance(0.2)
+    for _, timer in ipairs(Harness.World().timers) do
+      timer.cancelled = true
+    end
+    Harness.Advance(3.7)
+    assert.are.equal(0.4, widget("judgement").frame.alpha)
+    assert.is_nil(next(Harness.World().updaters), "and stops once there")
+  end)
+
+  it("says the HUD is held after a fight in the report (W3)", function()
+    Harness.Login()
+    enterCombat()
+    leaveCombat()
+    Harness.Advance(1)
+    assert.matches("now 1.00 (held 3 s after a reason)", ns().Report.Text(), 1, true)
+  end)
+end)
+
 describe("group labels", function()
   it("show out of combat at 0.5 over each group, hide in combat, and come back after", function()
     Harness.Login()

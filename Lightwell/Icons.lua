@@ -191,6 +191,9 @@ end
 -- A button's mouse on or off. On lets the right button pass through to the world, so a right-drag that starts
 -- on an icon still turns the camera (HealKit Bindings.lua:190); a client that refuses that gets the mouse off.
 local function buttonMouse(button, on)
+  if not on then
+    button.hover = nil
+  end
   if on and not pcall(button.SetPassThroughButtons, button, "RightButton", "MiddleButton", "Button4", "Button5") then
     on, button.passFailed = false, true
   end
@@ -573,6 +576,7 @@ end
 local function hide(widget)
   widget.cooldown:Clear()
   glow(widget, false)
+  widget.holder.hover = nil
   settle(widget, wanted(widget, false))
   if widget.pending then
     widget.stateAlpha = Icons.DIM_ALPHA
@@ -607,8 +611,11 @@ local function drawExtras(view)
     labels[label.group] = text
     if showLabels and not label.hidden then
       text:SetText(label.text)
-      text:ClearAllPoints()
-      text:SetPoint("CENTER", root, "CENTER", label.x, label.y)
+      if text.x ~= label.x or text.y ~= label.y then
+        text:ClearAllPoints()
+        text:SetPoint("CENTER", root, "CENTER", label.x, label.y)
+        text.x, text.y = label.x, label.y
+      end
       text:SetAlpha(Icons.LABEL_ALPHA)
       text:Show()
       seenLabel[label.group] = true

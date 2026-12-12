@@ -261,11 +261,13 @@ Text.KNOWN_WORD = "known"
 Text.NOT_KNOWN_WORD = "not known"
 Text.KNOWN_BY = "Known by: walk %d, per-family check only %d%s, walk only %d"
 Text.UNLISTED_LINE = "Unlisted rank: %s"
-Text.RANK_CHECK = "Rank check: Holy Light in book %s \"%s\"; C_Spell.GetSpellInfo(\"Holy Light\") %s; IsSpellKnown(635) %s"
+Text.RANK_CHECK = "Rank check: %s in book %s \"%s\"; C_Spell.GetSpellInfo(\"%s\") %s; IsSpellKnown(635) %s"
 Text.EXORCISM_SET = "Exorcism set: %s"
-Text.EVENTS_LINE = "Events: %s; last walk at %s s on %s; walks in combat %d; last walk error %s"
+Text.EVENTS_LINE = "Events: %s; last walk at %s s on %s; walks in combat %s; last walk error %s"
+Text.PROBE_FAILED = "Spellbook probe failed: %s"
 Text.FADE_LINE = "Fade: %.2f idle, now %.2f (%s)"
-Text.FADE_REASONS = { combat = "combat", target = "an attackable target", unlocked = "unlocked", idle = "out of combat" }
+Text.FADE_REASONS = { combat = "combat", target = "an attackable target", unlocked = "unlocked", hold = "held 3 s after a reason",
+  idle = "out of combat" }
 Text.IN_PROFILE = "%s (%s profile)"
 Text.NOT_IN_COMBAT = "Not in combat"
 Text.ICONS_MOUSE = "Mouse: %d HUD frames checked, %d take the mouse"
