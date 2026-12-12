@@ -346,7 +346,8 @@ end
 -- Moonwell Range.Paint: a plain miss tints the icon red; a secret answer shows the wash and lets the engine
 -- set its alpha. Then Moonwell's no-mana blue, unless the icon is already red.
 local function paintTint(widget, key, spellID)
-  local unit = rangeUnit(Families.byId[key].aim)
+  local row = Families.byId[key]
+  local unit = rangeUnit(row and row.aim)
   local answer, status
   if unit ~= nil then
     answer, status = Read.InRange(spellID, Spells.Name(key), unit)
@@ -611,7 +612,7 @@ local function draw()
       end
     end
   end
-  for key in pairs(Layout.TRACKERS) do
+  for _, key in ipairs(Groups.TRACKERS) do
     local patch = last.patches[key]
     if patch ~= nil and patch.show == true then
       put(key, plan.trackers[key])

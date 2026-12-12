@@ -118,7 +118,7 @@ local function layoutLines(add, snapshot)
   for _, line in ipairs(hidden) do
     add(line)
   end
-  for key in pairs(Layout.TRACKERS) do
+  for _, key in ipairs(Groups.TRACKERS) do
     local shown = Icons.shown ~= nil and Icons.shown[key]
     add(string.format(Text.ICON_TRACKER, Text.TRACKER_NAMES[key], shown and Text.SHOWN or Text.TRACKER_IDLE))
   end

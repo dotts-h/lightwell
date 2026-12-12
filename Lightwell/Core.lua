@@ -102,6 +102,7 @@ function Core.Context()
     db = db,
     spec = Core.ActiveSpec(),
     members = members(profile),
+    leftOut = ns.Icons.view and ns.Icons.view.plan.leftOut or {},
     healKit = ns.HealKit.Read(),
   }
 end
@@ -210,13 +211,21 @@ end
 -- One walk of the spellbook and the per-family check. A walk only reads, so it runs in combat too; the plan and
 -- the buttons wait for the layout job after the fight.
 function Core.Detect(event)
-  snapshot = Spells.Detect(snapshot, ns.Book.Read(Spells.byName))
+  local before = db and Core.ProfileName()
+  local ok, book = pcall(ns.Book.Read, Spells.byName)
+  Core.walks.error = not ok and tostring(book) or nil
+  snapshot = Spells.Detect(snapshot, ok and book or nil)
   Core.walks.count = Core.walks.count + 1
   Core.walks.last = { at = now(), event = event or "PLAYER_LOGIN" }
   if Lockdown.InCombat() then
     Core.walks.inCombat = Core.walks.inCombat + 1
   end
   Core.ChooseSpec()
+  -- A spec change can switch the profile (perSpec): its zoom setting and its feet point follow (Fable R4B M1 W6).
+  if before ~= nil and before ~= Core.ProfileName() then
+    ns.Zoom.Update()
+    ns.Icons.Place(Core.Profile().icons)
+  end
   return snapshot
 end
 
@@ -349,7 +358,7 @@ Core.Reply = reply
 
 -- Saves a profile value and, when it changes the layout, relayouts through the secure queue.
 function Core.SetValue(key, value, layout)
-  local kept = Profile.Set(Profile.NameFor(spec.name), key, value)
+  local kept = Profile.Set(Core.ProfileName(), key, value)
   ns.Zoom.Update()
   local ran = true
   if layout then
@@ -496,7 +505,12 @@ local function start()
   print(string.format(Text.LOADED, shown, Text.SPEC_NAMES[spec.name]))
 end
 
-Lockdown.OnFlush(Layout.Drop)
+-- The freeze is dropped, and one layout job always follows, so every lockdown-off Flush ends with a fresh record
+-- (Fable R4B M1 W5).
+Lockdown.OnFlush(function()
+  Layout.Drop()
+  Lockdown.Queue("layout", ns.Icons.Redraw)
+end)
 
 frame:SetScript("OnEvent", function(_, event, ...)
   if event == "PLAYER_LOGIN" then

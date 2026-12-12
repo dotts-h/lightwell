@@ -202,4 +202,24 @@ describe("the freeze", function()
     assert.is_nil(ns().Icons.shown.judgement)
     assert.is_true(widget("hammer").holder.scale > 36 / 45, "the new size applies after the fight")
   end)
+
+  it("ends every flush with a fresh record, even with no job queued (Fable R4B M1 W5)", function()
+    level13()
+    enterCombat()
+    leaveCombat()
+    assert.is_not_nil(ns().Layout.Record(), "a combat that starts right after still has a record")
+    assert.is_nil(ns().Layout.Record().fromCombat)
+  end)
+
+  it("puts a seal learned in combat into an empty placeholder column (N1)", function()
+    Harness.Login(function(world)
+      for _, id in ipairs({ 20154, 21082, 19740, 25780 }) do
+        world.known[id] = nil
+      end
+    end)
+    enterCombat()
+    learn(20154)
+    assert.is_true(ns().Icons.shown.sealRighteousness)
+    assert.are.same({ -248, 150 }, placed("sealRighteousness"))
+  end)
 end)

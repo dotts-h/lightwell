@@ -137,16 +137,26 @@ end
 -- The walk and the check together. The walk's ID wins when it found the family; the walk alone never removes a
 -- family: one leaves only when the walk was plain and non-empty and the check also says no. A walk of 0 items
 -- (spell data not loaded yet) removes nothing.
-local function merge(spell, found, book, previous)
+-- A walk that could not be read keeps what earlier walks found (Fable R4B M1 W2); talent ranks stay the talent
+-- tree's, never the book position (W4).
+local function merge(row, spell, found, book, previous)
   if found ~= nil then
     spell.via = spell.via == "check" and "both" or "book"
     spell.known, spell.secret = true, nil
     if found.spellID ~= nil then
       spell.id = found.spellID
     end
-    spell.rank, spell.rankText = found.rank, found.rankText
-  elseif book.status == "empty" and previous ~= nil and previous.known == true then
-    spell.known, spell.id, spell.via, spell.rank, spell.rankText = true, previous.id, previous.via, previous.rank, previous.rankText
+    if spell.maxRank == nil and not row.passive then
+      spell.rank = found.rank
+    end
+    spell.rankText = found.rankText
+    return spell
+  end
+  local keep = previous ~= nil and previous.known == true and spell.known ~= true
+    and (book.status == "empty" or (book.status == "unreadable" and (previous.via == "book" or previous.via == "both")))
+  if keep then
+    spell.known, spell.secret, spell.id, spell.via = true, nil, previous.id, previous.via
+    spell.rank, spell.rankText = previous.rank, previous.rankText
   end
   return spell
 end
@@ -159,14 +169,14 @@ function Spells.Detect(previous, book)
   local ranks, path = Read.TalentRanks()
   local snapshot = { talentPath = path, book = book }
   for _, row in ipairs(Families.LIST) do
-    snapshot[row.id] = merge(detectOne(row, previous[row.id], ranks), book.found[row.id], book, previous[row.id])
+    snapshot[row.id] = merge(row, detectOne(row, previous[row.id], ranks), book.found[row.id], book, previous[row.id])
   end
   for _, entry in ipairs(book.unlisted) do
     Spells.byID[entry.spellID] = Spells.byID[entry.spellID] or { key = entry.id }
   end
   local unsorted = book.unsorted
-  if book.status == "empty" then
-    unsorted = previous.unsorted or {}
+  if book.status ~= "plain" and previous.unsorted ~= nil then
+    unsorted = previous.unsorted
   end
   snapshot.unsorted = unsorted
   for _, entry in ipairs(unsorted) do

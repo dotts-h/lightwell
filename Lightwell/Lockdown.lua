@@ -47,6 +47,12 @@ end
 
 local beforeJobs = {}
 
+-- Queues fn for the next Flush unless a job of that name is queued already (the last write still wins in Run).
+function Lockdown.Queue(name, fn)
+  assert(isJob[name], "Lightwell has no secure job " .. tostring(name))
+  jobs[name] = jobs[name] or fn
+end
+
 -- fn runs inside every Flush that finds lockdown off, just before the queued jobs: the freeze is dropped there,
 -- never on the event itself, because a Flush that still finds lockdown retries 0.5 s later (Fable R4 B2).
 function Lockdown.OnFlush(fn)

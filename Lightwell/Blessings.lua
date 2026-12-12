@@ -78,7 +78,7 @@ local function icons(ctx, state)
   if ctx.combat ~= false or next(known) == nil then
     return patches
   end
-  local first = ns.Layout.FirstOf(known, ctx.members)
+  local first = ns.Layout.FirstOf(known, ctx.members, ctx.leftOut)
   if first == nil then
     return patches
   end

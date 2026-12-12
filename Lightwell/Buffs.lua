@@ -17,7 +17,7 @@ local function flag(patches, ctx, keys)
   for _, key in ipairs(keys) do
     set[key] = true
   end
-  local first = Layout.FirstOf(set, ctx.members)
+  local first = Layout.FirstOf(set, ctx.members, ctx.leftOut)
   if first ~= nil then
     patches[first].missing = true
   end

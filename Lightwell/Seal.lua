@@ -22,7 +22,7 @@ ns.Features.Register({
       set[key] = true
     end
     if ctx.combat == true and Auras.Group("seal").state == "none" then
-      local first = ns.Layout.FirstOf(set, ctx.members)
+      local first = ns.Layout.FirstOf(set, ctx.members, ctx.leftOut)
       if first ~= nil then
         patches[first].missing = true
       end

@@ -66,7 +66,7 @@ local function weight(candidate)
   if candidate.listed then
     return 1000 + candidate.position
   end
-  return candidate.extra and 1 or 0
+  return candidate.extra and 0 or 1
 end
 
 local function helpfulness(spellID)
@@ -79,21 +79,26 @@ local function helpfulness(spellID)
   return "guard", helpful == true and "help" or nil
 end
 
--- A lower rank shown with the game's "show all spell ranks" option, or a secret answer. Without the call the
--- walk keeps the highest rank by its place in the family's list.
-local function lowRank(book, slot, bank)
+-- A lower rank shown with the game's "show all spell ranks" option, or a secret answer. Without the call, or when
+-- it throws, the item is kept and the walk picks the highest rank by its place in the family's list (Fable R4B
+-- M1 W3: an erroring call must not skip every spell).
+local function lowRank(book, slot, bank, probe)
   if fn(book.IsSpellBookItemLowRank) == nil then
     return false
   end
   local low, status = call(book.IsSpellBookItemLowRank, slot, bank)
-  return status ~= "plain" or low == true
+  if status == "error" then
+    probe.lowErrors = probe.lowErrors + 1
+    return false
+  end
+  return status == "secret" or low == true
 end
 
 -- names: the client's name for each family -> family id (Spells.Localize builds it).
 function Book.Read(names)
   names = names or {}
-  local probe = { lines = {}, read = 0, lowSkipped = 0, futureSkipped = 0, flyoutSkipped = 0, passiveSkipped = 0,
-    secretItems = 0, flyouts = {}, via = "skill lines" }
+  local probe = { lines = {}, read = 0, classItems = 0, lowSkipped = 0, lowErrors = 0, futureSkipped = 0, flyoutSkipped = 0,
+    passiveSkipped = 0, secretItems = 0, flyouts = {}, via = "skill lines" }
   local api = Book.Api()
   probe.api = api
   if not (api.GetNumSpellBookSkillLines and api.GetSpellBookSkillLineInfo and api.GetSpellBookItemInfo) then
@@ -111,9 +116,12 @@ function Book.Read(names)
     if lineStatus == "error" then
       return unreadable(probe, "error")
     end
-    if type(info) == "table" and info.shouldHide ~= true then
-      local offset = Read.Plain(info.itemIndexOffset, "number") or 0
-      local items = Read.Plain(info.numSpellBookItems, "number") or 0
+    if type(info) == "table" and Read.Plain(info.shouldHide, "boolean") ~= true then
+      local offset = Read.Plain(info.itemIndexOffset, "number")
+      local items = Read.Plain(info.numSpellBookItems, "number")
+      if offset == nil or items == nil then
+        return unreadable(probe, "secret")
+      end
       probe.lines[#probe.lines + 1] = { name = Read.Plain(info.name, "string") or "?", count = items }
       for slot = offset + 1, offset + items do
         local item, itemStatus = call(book.GetSpellBookItemInfo, slot, bank)
@@ -124,10 +132,13 @@ function Book.Read(names)
           probe.secretItems = probe.secretItems + 1
         else
           probe.read = probe.read + 1
+          if line > 1 then
+            probe.classItems = probe.classItems + 1
+          end
           local kind = Read.Plain(item.itemType, "number")
           local spellID = Read.Plain(item.spellID, "number")
           local name = Read.Plain(item.name, "string")
-          if item.isPassive == true then
+          if Read.Plain(item.isPassive, "boolean") == true then
             probe.passiveSkipped = probe.passiveSkipped + 1
           elseif kind ~= nil and kind ~= spellType then
             if kind == flyoutType then
@@ -136,7 +147,7 @@ function Book.Read(names)
             elseif kind == futureType then
               probe.futureSkipped = probe.futureSkipped + 1
             end
-          elseif lowRank(book, slot, bank) then
+          elseif lowRank(book, slot, bank, probe) then
             probe.lowSkipped = probe.lowSkipped + 1
           elseif spellID == nil and name == nil then
             probe.secretItems = probe.secretItems + 1
@@ -175,6 +186,7 @@ function Book.Read(names)
   end
   local exorcism = found.exorcism
   probe.exorcismSet = exorcism and (exorcism.set == 2 and "415068-415073" or "879-10314") or "none"
-  return { status = probe.read > 0 and "plain" or "empty", found = found, unlisted = unlisted, unsorted = unsorted,
+  -- Only a class line with items counts as a read book: General alone is a half-loaded book (Fable R4B M1 W2).
+  return { status = probe.classItems > 0 and "plain" or "empty", found = found, unlisted = unlisted, unsorted = unsorted,
     probe = probe }
 end

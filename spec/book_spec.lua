@@ -203,4 +203,46 @@ describe("the spellbook walk", function()
     assert.is_true(snapshot().illumination.known)
     assert.is_true(snapshot().infusion.known)
   end)
+
+  it("keeps every item when the low-rank call throws, and counts the errors (Fable R4B M1 W3)", function()
+    login({ 635, 639 })
+    _G.C_SpellBook.IsSpellBookItemLowRank = function()
+      error("wrong signature")
+    end
+    local book = walk()
+    assert.are.equal(639, book.found.holyLight.spellID)
+    assert.are.equal(3, book.probe.lowErrors, "General's Attack and the two Holy Light ranks")
+  end)
+
+  it("keeps a book-only family through an unreadable walk, and a General-only book counts as not read (W2)", function()
+    login({ 7328 })
+    Harness.World().book.fail = "error"
+    Harness.Fire("SPELLS_CHANGED")
+    Harness.Advance(0.3)
+    assert.is_true(snapshot().redemption.known, "one erroring item never drops Redemption")
+    Harness.World().book.fail = nil
+    Harness.World().book[2].items = {}
+    assert.are.equal("empty", walk().status)
+  end)
+
+  it("keeps the HUD and the per-family check when the walk itself raises (W1)", function()
+    login({ 635 })
+    Harness.ns.Book.Read = function()
+      error("secret field compared")
+    end
+    Harness.World().known[26573] = true
+    Harness.Fire("SPELLS_CHANGED")
+    Harness.Advance(0.3)
+    assert.is_true(Harness.ns.Icons.shown.holyLight)
+    assert.is_true(Harness.ns.Icons.shown.consecration, "the per-family check still ran")
+    assert.matches("secret field compared", Harness.ns.Core.walks.error, 1, true)
+  end)
+
+  it("never replaces a talent's rank with its book position (W4)", function()
+    Harness.Holy(function(world)
+      world.talents = { { spellID = 20210, rank = 3, max = 5 } }
+      world.book = Harness.BookOf({ 10329 }, { { name = "Illumination", spellID = 20210, subName = "Rank 1" } })
+    end)
+    assert.are.equal(3, snapshot().illumination.rank)
+  end)
 end)

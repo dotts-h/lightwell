@@ -238,7 +238,9 @@ function Groups.Layout(members, sides, state)
     for index, line in ipairs(lines) do
       lineIndex = lineIndex + 1
       local y = firstY - (lineIndex - 1) * linePitch
-      local first = -(#line.keys - 1) * linePitch / 2
+      -- A full line with a +N marker is centred on all its slots, so the marker sits in a reserved box.
+      local count = (#hidden > 0 and index == #lines) and Groups.PER_LINE or #line.keys
+      local first = -(count - 1) * linePitch / 2
       local cell = { y = y, used = #line.keys, slots = {}, first = first }
       for slotIndex = 1, Groups.PER_LINE do
         local sx = (slotIndex - (Groups.PER_LINE + 1) / 2) * linePitch

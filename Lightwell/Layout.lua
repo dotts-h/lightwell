@@ -85,12 +85,13 @@ function Layout.Members(snapshot, hidden)
   return members
 end
 
--- The first key of set in slot order among the members drawn, or nil (the warn border's icon).
-function Layout.FirstOf(set, members)
+-- The first key of set in slot order among the members drawn, or nil (the warn border's icon). A key the planner
+-- left out for space is skipped (leftOut).
+function Layout.FirstOf(set, members, leftOut)
   local best
   for _, list in pairs(members or {}) do
     for _, key in ipairs(list) do
-      if set[key] and (best == nil or byOrder(key, best)) then
+      if set[key] and not (leftOut and leftOut[key]) and (best == nil or byOrder(key, best)) then
         best = key
       end
     end
@@ -231,7 +232,7 @@ function Layout.Arrive(key, group)
   local per = entry.kind == "columns" and Groups.PER_COLUMN or Groups.PER_LINE
   local chosen
   for index, cell in ipairs(entry.cells) do
-    if entry.kind == "lines" or cell.shelf == shelf then
+    if entry.kind == "lines" or cell.shelf == shelf or (cell.used == 0 and cell.shelf == nil) then
       chosen = index
     end
   end
