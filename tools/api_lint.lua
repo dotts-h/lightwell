@@ -29,6 +29,11 @@ local ANYWHERE = { "COMBAT_LOG_EVENT_UNFILTERED", "CombatLogGetCurrentEventInfo"
 -- The one chat line Lightwell may print: the load line, from this file, this exact line, once.
 Api.CHAT_SITE = { file = "Core.lua", text = "print(string.format(Text.LOADED, shown, layout.name))" }
 
+-- Round 3: the one secure icon button, created by this exact line inside the factory function the mouse lint
+-- names (Lint.SECURE_FACTORY), once. The button only carries attributes; Blizzard's template casts on the
+-- player's own click. Any other use of a secure template is still a finding.
+Api.SECURE_SITE = { text = 'local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")', fn = "newButton" }
+
 -- "x and false or y" and "x and nil or y" always yield y: Lua's and/or is not a ternary for a falsy middle.
 local FALSY_TERNARY = { "and%s+false%s+or", "and%s+nil%s+or" }
 
@@ -108,12 +113,22 @@ function Api.Scan(file, source)
   local findings = {}
   local number = 0
   local chatUsed = false
+  local secureUsed = false
+  local inside
   for line in (source .. "\n"):gmatch("([^\n]*)\n") do
     number = number + 1
     local raw = line:gsub("\r$", "")
+    inside = raw:match("^local function ([%w_]+)%(") or inside
     local text = (raw:find("[[", 1, true) or raw:find("%[=+%[")) and raw or Mouse.Code(raw)
     local name = forbidden(text)
     local rule = "forbidden"
+    if name == "SecureActionButtonTemplate" and not secureUsed and file == Mouse.SECURE_FACTORY.file
+      and inside == Api.SECURE_SITE.fn and text == Api.SECURE_SITE.text then
+      name, secureUsed = nil, true
+    end
+    if raw == "end" then
+      inside = nil
+    end
     if name == nil and word(text, "print", true) then
       local site = not chatUsed and file == Api.CHAT_SITE.file and text == Api.CHAT_SITE.text
       chatUsed = chatUsed or site

@@ -42,14 +42,28 @@ local function busySession()
 end
 
 describe("mouse and input", function()
-  it("never enables the mouse on a display frame", function()
+  -- Round 3: the registered secure icon buttons take the mouse too; nothing else outside the windows.
+  local function iconButton(frame)
+    local icon = frame.key ~= nil and Harness.ns.Icons.Widget(frame.key)
+    return icon and icon.holder == frame and frame.template == "SecureActionButtonTemplate"
+  end
+
+  it("enables the mouse only on the secure icon buttons and the open windows", function()
     busySession()
     assert.is_true(#Harness.HudLines() >= 8, "the HUD is busy")
+    local buttons = 0
     for _, frame in ipairs(Harness.Frames()) do
       if frame.mouse or frame.wheel or frame.drag ~= nil then
-        assert.is_not_nil(windowOf(frame), "only the report and options windows take input: " .. tostring(frame.kind))
+        if iconButton(frame) then
+          buttons = buttons + 1
+          assert.is_falsy(frame.wheel)
+          assert.is_nil(frame.drag)
+        else
+          assert.is_not_nil(windowOf(frame), "only the icon buttons and the windows take input: " .. tostring(frame.kind))
+        end
       end
     end
+    assert.is_true(buttons > 0)
     assert.is_false(LightwellHud.mouse)
   end)
 
@@ -58,7 +72,7 @@ describe("mouse and input", function()
     LightwellReportWindow.close.scripts.OnMouseUp(LightwellReportWindow.close, "LeftButton")
     LightwellOptions.close.scripts.OnMouseUp(LightwellOptions.close, "LeftButton")
     for _, frame in ipairs(Harness.Frames()) do
-      if frame.mouse or frame.wheel then
+      if (frame.mouse or frame.wheel) and not iconButton(frame) then
         assert.is_false(frame:IsVisible(), "a closed window's controls are hidden")
       end
     end

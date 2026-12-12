@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Lightwell
-## Notes: Paladin ability HUD for WoW Forever: icons with cooldowns, procs, range, and Seal, Aura and Blessing state. Display only.
+## Notes: Paladin ability HUD for WoW Forever: icons with cooldowns, buff timers, procs and range that follow the camera zoom. Left-click an icon to cast it.
 ## Author: Horia Radulescu
-## Version: 2.0.0
+## Version: 2.1.0
 ## OptionalDeps: HealKit
 ## SavedVariablesPerCharacter: LightwellDB
 
@@ -11,6 +11,8 @@ Read.lua
 Spells.lua
 Layout.lua
 Auras.lua
+Lockdown.lua
+Zoom.lua
 Group.lua
 HealKit.lua
 Values.lua

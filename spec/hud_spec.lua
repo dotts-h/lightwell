@@ -83,7 +83,7 @@ describe("the icon HUD at level 13, Protection", function()
     local judgement = widget("judgement")
     assert.are.equal(20271, judgement.icon.texture)
     assert.are.equal("CooldownFrameTemplate", judgement.cooldown.template)
-    assert.are.equal(36 / 45, judgement.frame.scale)
+    assert.are.equal(36 / 45, judgement.holder.scale)
   end)
 
   it("says how many icons show in its one load line", function()
@@ -376,7 +376,12 @@ describe("click-through", function()
           inWindow = inWindow or node.name == "LightwellReportWindow" or node.name == "LightwellOptions"
           node = node.parent
         end
-        if not inWindow then
+        local icon = frame.key ~= nil and Harness.ns.Icons.Widget(frame.key)
+        if icon and icon.holder == frame and frame.template == "SecureActionButtonTemplate" then
+          if frame.mouse then
+            assert.are.same({ "RightButton" }, frame.passThrough, "a click-to-cast icon lets the right button through")
+          end
+        elseif not inWindow then
           assert.is_false(frame.mouse, "a HUD frame takes the mouse: " .. tostring(frame.kind))
           assert.is_falsy(frame.wheel)
         end
@@ -384,7 +389,7 @@ describe("click-through", function()
     end
   end
 
-  it("no HUD frame takes the mouse, in either layout, with every glow and the text panel on", function()
+  it("only the click-to-cast icon buttons take the mouse, in either layout, with every glow and the text panel on", function()
     Harness.Holy(function(world)
       world.trees = { 31, 5, 15 }
       world.units.party1 = Harness.Unit("Tank")
@@ -406,7 +411,7 @@ describe("click-through", function()
     judgement.unsafe = true
     Harness.Fire("SPELL_UPDATE_COOLDOWN")
     Harness.Flush()
-    assert.is_false(judgement.frame:IsShown())
+    assert.is_false(judgement.holder:IsShown())
     assert.matches("Judgement: hidden, a frame took the mouse", reportText(), 1, true)
   end)
 

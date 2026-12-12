@@ -25,6 +25,10 @@ Core.DEFAULTS = {
   sanctifiedMaxPct = 60,
   text = false,
   layout = "auto",
+  zoom = true,
+  click = true,
+  warnShort = 10,
+  warnLong = 60,
   icons = { x = 0, y = -100 },
   hud = { x = 0, y = -160 },
   report = { x = 0, y = 40 },
@@ -231,6 +235,7 @@ function Core.Handle(event, ...)
     combat = true
   elseif event == "PLAYER_REGEN_ENABLED" then
     combat = false
+    ns.Lockdown.Flush()
   elseif event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" then
     groupSet = Group.Set()
     if event == "PLAYER_ENTERING_WORLD" then
@@ -311,6 +316,11 @@ function COMMANDS.tank(rest)
   Core.Notice(string.format(unit and Text.TANK_SET or Text.TANK_ABSENT, settings.tankName))
 end
 
+-- A short reply, with "applies when combat ends" when the secure part had to wait.
+local function reply(text, ran)
+  Core.Notice(ran == false and string.format(Text.AFTER_COMBAT, text) or text)
+end
+
 -- /lw move <x> <y> moves the icons' feet point; /lw move text <x> <y> moves the text panel.
 function COMMANDS.move(rest)
   local panel, rest2 = rest:match("^(text)%s+(.*)$")
@@ -319,14 +329,15 @@ function COMMANDS.move(rest)
     return Core.Notice(Text.MOVE_USAGE)
   end
   local spot = { x = tonumber(x), y = tonumber(y) }
+  local ran
   if panel then
     settings.hud = spot
     ns.Hud.Place(spot)
   else
     settings.icons = spot
-    ns.Icons.Place(spot)
+    ran = ns.Icons.Place(spot)
   end
-  Core.Notice(string.format(Text.MOVED, spot.x, spot.y))
+  reply(string.format(Text.MOVED, spot.x, spot.y), ran)
 end
 
 function COMMANDS.layout(rest)
@@ -336,7 +347,30 @@ function COMMANDS.layout(rest)
   end
   settings.layout = word
   Core.ChooseLayout()
-  Core.Notice(string.format(Text.LAYOUT_SET, word, layout.name))
+  Core.Redraw()
+  reply(string.format(Text.LAYOUT_SET, word, layout.name), not ns.Lockdown.InCombat())
+end
+
+-- /lw zoom on|off: the HUD follows the camera distance, or keeps the fixed layout. No word: the state.
+function COMMANDS.zoom(rest)
+  local word = rest:lower()
+  if word ~= "on" and word ~= "off" then
+    local state = ns.Zoom.Current()
+    return Core.Notice(string.format(Text.ZOOM_USAGE, settings.zoom and Text.ON or Text.OFF, tostring(state.source)))
+  end
+  settings.zoom = word == "on"
+  ns.Zoom.Update()
+  reply(settings.zoom and Text.ZOOM_ON or Text.ZOOM_OFF, ns.Icons.Relayout())
+end
+
+-- /lw click on|off: left-click casts, or the icons are click-through as before round 3.
+function COMMANDS.click(rest)
+  local word = rest:lower()
+  if word ~= "on" and word ~= "off" then
+    return Core.Notice(string.format(Text.CLICK_USAGE, settings.click and Text.ON or Text.OFF))
+  end
+  settings.click = word == "on"
+  reply(settings.click and Text.CLICK_ON or Text.CLICK_OFF, ns.Icons.Relayout())
 end
 
 function COMMANDS.text(rest)
@@ -352,10 +386,12 @@ function COMMANDS.reset()
   copyDefaults(settings, Core.DEFAULTS)
   settings.schema, settings.features = SCHEMA, {}
   ns.Hud.Place(settings.hud)
-  ns.Icons.Place(settings.icons)
+  local ran = ns.Icons.Place(settings.icons)
+  ns.Zoom.Update()
   Core.ChooseLayout()
   ns.Options.Refresh()
-  Core.Notice(Text.RESET)
+  Core.Redraw()
+  reply(Text.RESET, ran)
 end
 
 local SETTABLE = {
@@ -363,6 +399,8 @@ local SETTABLE = {
   sanctified = "sanctifiedMaxPct",
   fight = "fightMinutes",
   oathwarn = "oathWarnMinutes",
+  warnshort = "warnShort",
+  warnlong = "warnLong",
 }
 
 -- Clamped to the same range as the options steppers.
@@ -405,6 +443,7 @@ local function start()
   combat = Read.InCombat()
   groupSet = Group.Set()
   ns.Icons.Build(settings)
+  ns.Zoom.Start(settings)
   ns.Hud.Build(settings)
   registerAll()
   SLASH_LIGHTWELL1 = "/lw"

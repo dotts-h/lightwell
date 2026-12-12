@@ -1,6 +1,7 @@
--- Mouse and frame lint, ported from Moonwell. Outside the report and options windows, no frame may take
--- the mouse or the keyboard, and nothing anywhere may touch the camera, mouselook, the cursor, bindings,
--- CVars or WorldFrame, or hook another frame's scripts.
+-- Mouse and frame lint, ported from Moonwell. Outside the report and options windows and the secure icon
+-- button factory, no frame may take the mouse or the keyboard, and nothing anywhere may touch the camera,
+-- mouselook, the cursor, bindings, CVars or WorldFrame, or hook another frame's scripts. The one camera read
+-- is the zoom poll's exact lines.
 -- Usage: luajit tools/mouse_lint.lua <addon dir>   (exits 1 and prints file:line on a finding)
 
 local Lint = {}
@@ -37,6 +38,22 @@ Lint.INTERACTIVE = {
     ['return CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")'] = true,
     ['return CreateFrame("Frame", nil, parent, "ActionButtonSpellAlertTemplate")'] = true,
     ["if not pcall(node.EnableMouse, node, false) then"] = true,
+    -- Round 3: a secure attribute that makes a click fire on mouse up, not a key handler (Moonwell Buffs.lua).
+    ['{ "useOnKeyDown", false },'] = true,
+  },
+}
+
+-- Round 3 (Horia, 12 Dec 2026: click-to-cast icons): input is allowed inside these named functions of this one
+-- file and nowhere else. The same line in another function, or in another file, is still a finding.
+Lint.SECURE_FACTORY = { file = "Icons.lua", functions = { newButton = true, buttonMouse = true } }
+
+-- Round 3: the zoom poll's read-only camera lines, exact, in one file. No camera call is made or hooked.
+Lint.ZOOM_SITE = {
+  file = "Zoom.lua",
+  lines = {
+    ["local readZoom = GetCameraZoom"] = true,
+    ['return zoom, "GetCameraZoom", zoom'] = true,
+    ['add("GetCameraZoom()", sample(readZoom))'] = true,
   },
 }
 
@@ -99,13 +116,21 @@ end
 function Lint.Scan(file, source)
   local findings = {}
   local number = 0
+  local factory = Lint.SECURE_FACTORY.file == file and Lint.SECURE_FACTORY.functions or {}
+  local zoomLines = Lint.ZOOM_SITE.file == file and Lint.ZOOM_SITE.lines or {}
+  local inside
   for line in (source .. "\n"):gmatch("([^\n]*)\n") do
     number = number + 1
-    local text = code(line:gsub("\r$", ""))
-    local name = hit(text, WORLD)
+    local raw = line:gsub("\r$", "")
+    inside = raw:match("^local function ([%w_]+)%(") or inside
+    local text = code(raw)
+    local name = not zoomLines[text] and hit(text, WORLD) or nil
     local allowed = Lint.INTERACTIVE[file]
-    if name == nil and allowed ~= true and not (type(allowed) == "table" and allowed[text]) then
+    if name == nil and allowed ~= true and not (type(allowed) == "table" and allowed[text]) and not factory[inside] then
       name = hit(text, INPUT) or frameKind(text)
+    end
+    if raw == "end" then
+      inside = nil
     end
     if name ~= nil then
       findings[#findings + 1] = { file = file, line = number, name = name, text = text }

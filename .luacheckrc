@@ -11,6 +11,7 @@ local client = {
   "GetNumGroupMembers", "IsInInstance", "UnitPower", "UnitPowerMax", "UnitPowerPercent", "CurveConstants",
   "GetManaRegen", "GetSpellCritChance", "GetSpellBaseCooldown", "GetWeaponEnchantInfo", "GetTime",
   "GetBuildInfo", "NineSliceUtil", "IsSpellInRange", "C_Secrets", "ChatFontNormal", "UISpecialFrames", "PlaySound", "SOUNDKIT",
+  "GameTooltip", "GetCameraZoom", "IsIndoors", "GetCVar", "C_NamePlate",
 }
 
 local addon = { "LightwellDB", "LightwellHud", "LightwellReportWindow", "LightwellOptions", "SLASH_LIGHTWELL1",

@@ -7,8 +7,10 @@ local Layout = ns.Layout
 -- The ability HUD: one native action-button icon per visible key, hung off the feet point F (Moonwell's
 -- Feet.lua method: the character stands at screen centre). Each paint reads the spell's cooldown, range and
 -- usable state for its highest known rank and lays the features' merged patch over it: lit or dimmed,
--- Forbearance, timer and count text, the warn border, the proc glow. Every frame is click-through: built
--- plain or from a native template that takes no input, turned mouse-off, and then read back.
+-- Forbearance, timer and count text, the warn border, the proc glow. Each spell icon sits on a secure
+-- action button the player's own left click casts (round 3, Horia's request); everything drawn is a plain
+-- child frame with the mouse turned off and read back. Anything secure (create, show, hide, move, scale,
+-- attributes, mouse) runs out of combat only, through Lockdown; in combat only the drawing changes.
 local Icons = {}
 ns.Icons = Icons
 
@@ -41,7 +43,10 @@ Icons.TONES = {
   warn = { 1, 0.3, 0.2 },
 }
 
+local Lockdown = ns.Lockdown
+local Auras = ns.Auras
 local root
+local settings
 local widgets = {}
 local last
 local ticker
@@ -120,12 +125,87 @@ local function border(frame, width, color)
   return pieces
 end
 
+-- Spells cast on yourself: seals, auras, Righteous Fury and Blessings.
+local SELF_CAST = { seal = true, righteousFury = true }
+for _, flag in ipairs({ "seal", "aura", "blessing" }) do
+  for _, key in ipairs(Spells.With(flag)) do
+    SELF_CAST[key] = true
+  end
+end
+
+-- Whether a key's icon casts on click: every spell, and the Seal tracker (the seal it shows).
+function Icons.Clickable(key)
+  return not Layout.ICONS[key].tracker or key == "seal"
+end
+
+-- The spell key a click casts: the key itself, or for the Seal icon the seal tracked, else the first known.
+local function castKey(key, snapshot)
+  if key ~= "seal" then
+    return key
+  end
+  local seal = Auras.Group("seal").key
+  if seal ~= nil and Spells.Known(snapshot, seal) then
+    return seal
+  end
+  return Spells.KnownWith(snapshot, "seal")[1]
+end
+
+-- A button's attributes, in order: the spell by its rank-free name (CastSpellByName casts the highest rank,
+-- SecureTemplates.lua:387-395), on yourself for a self buff, else on the target like an action button.
+function Icons.Attributes(key, snapshot)
+  local spell = castKey(key, snapshot)
+  local name = spell ~= nil and Spells.Name(spell) or nil
+  return {
+    { "useOnKeyDown", false },
+    { "type1", name and "spell" or nil },
+    { "spell1", name },
+    { "unit1", name and SELF_CAST[key] and "player" or nil },
+  }
+end
+
+local function showTip(button)
+  local info = Read.SpellInfo(button:GetAttribute("spell1") or "")
+  if info ~= nil then
+    pcall(GameTooltip.SetOwner, GameTooltip, button, "ANCHOR_RIGHT")
+    pcall(GameTooltip.SetSpellByID, GameTooltip, info.spellID)
+    pcall(GameTooltip.Show, GameTooltip)
+  end
+end
+
+local function hideTip()
+  pcall(GameTooltip.Hide, GameTooltip)
+end
+
+-- The secure icon button factory: with the two windows, the only frames in Lightwell that take the mouse. The
+-- mouse lint allows input calls only inside this function and buttonMouse.
+local function newButton(parent, key)
+  local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")
+  button:RegisterForClicks("AnyUp", "AnyDown")
+  button:SetScript("OnEnter", showTip)
+  button:SetScript("OnLeave", hideTip)
+  button.key = key
+  return button
+end
+
+-- A button's mouse on or off. On lets the right button pass through to the world, so a right-drag that starts
+-- on an icon still turns the camera (HealKit Bindings.lua:190); a client that refuses that gets the mouse off.
+local function buttonMouse(button, on)
+  if on and not pcall(button.SetPassThroughButtons, button, "RightButton") then
+    on, button.passFailed = false, true
+  end
+  button:EnableMouse(on)
+  button.mouseOn = on
+end
+
 local function build(key)
   local kit = Icons.KIT
-  local frame = CreateFrame("Frame", nil, root)
-  frame:SetSize(kit.size, kit.size)
-  frame:Hide()
-  local widget = { key = key, frame = frame }
+  local secure = Icons.Clickable(key)
+  local holder = secure and newButton(root, key) or CreateFrame("Frame", nil, root)
+  holder:SetSize(kit.size, kit.size)
+  holder:Hide()
+  local frame = CreateFrame("Frame", nil, holder)
+  frame:SetAllPoints(holder)
+  local widget = { key = key, frame = frame, holder = holder, secure = secure }
   cover(frame, "BACKGROUND", kit.slot)
   cover(frame, "BACKGROUND", kit.slotArt)
   widget.icon = frame:CreateTexture(nil, "BORDER")
@@ -324,10 +404,32 @@ local function texture(key, spell, patch, drawn)
   return Read.SpellTexture(spell.id)
 end
 
+-- Seconds left within which a buff's own text turns warn-red: the short setting for buffs under 5 minutes,
+-- the long one for longer buffs.
+function Icons.WarnAt(length)
+  local long = length ~= nil and length >= 300
+  return long and (settings and settings.warnLong or 60) or (settings and settings.warnShort or 10)
+end
+
+-- A buff's own countdown text and whether it is in its last seconds, or nil when the sweep is not a buff's.
+local function clock(widget, patch)
+  if widget.sweep ~= "aura" then
+    return nil
+  end
+  local left = patch.auraAt[1] + patch.auraAt[2] - GetTime()
+  return Text.Clock(left), left <= Icons.WarnAt(patch.auraAt[2])
+end
+
 local function paint(key, snapshot, patch)
-  local widget = widgets[key] or build(key)
+  local widget = widgets[key]
+  if widget == nil then
+    if Icons.Clickable(key) and Lockdown.InCombat() then
+      Lockdown.Run("build", Icons.Redraw)
+      return nil
+    end
+    widget = build(key)
+  end
   if widget.unsafe then
-    widget.frame:Hide()
     return nil
   end
   local spell = snapshot[key]
@@ -337,10 +439,16 @@ local function paint(key, snapshot, patch)
     widget.art = art
   end
   if Layout.ICONS[key].tracker then
-    if patch.cooldownAt ~= nil then
+    if patch.auraAt ~= nil then
+      widget.cooldown:SetCooldown(patch.auraAt[1], patch.auraAt[2])
+      widget.sweep = "aura"
+    elseif patch.cooldownAt ~= nil then
       widget.cooldown:SetCooldown(patch.cooldownAt[1], patch.cooldownAt[2])
     elseif patch.duration == nil or not pcall(widget.cooldown.SetCooldownFromDurationObject, widget.cooldown, patch.duration, true) then
       widget.cooldown:Clear()
+    end
+    if patch.auraAt == nil then
+      widget.sweep = nil
     end
     widget.wash:Hide()
     tint(widget.icon, Icons.TONES.ok)
@@ -352,9 +460,11 @@ local function paint(key, snapshot, patch)
   widget.blocked = patch.blocked ~= nil
   widget.icon:SetDesaturated(widget.blocked or patch.lit == false)
   widget.frame:SetAlpha(patch.lit == false and Icons.DIM_ALPHA or 1)
-  local words = patch.blocked or patch.text
+  local left, ending = clock(widget, patch)
+  pcall(widget.cooldown.SetHideCountdownNumbers, widget.cooldown, left ~= nil)
+  local words = patch.blocked or patch.text or left
   widget.text:SetText(words or "")
-  local tone = Icons.TONES[patch.blocked and "warn" or patch.tone or "ok"] or Icons.TONES.ok
+  local tone = Icons.TONES[(patch.blocked or (ending and not patch.text)) and "warn" or patch.tone or "ok"] or Icons.TONES.ok
   widget.text:SetTextColor(tone[1], tone[2], tone[3])
   widget.missing = patch.missing == true
   for _, piece in ipairs(widget.edges) do
@@ -369,17 +479,82 @@ local function paint(key, snapshot, patch)
   return widget
 end
 
+-- The secure state a holder should have: shown, its scale and point, the attributes and the mouse.
+local function wanted(widget, shown, size, x, y)
+  local want = { shown = shown }
+  if shown then
+    local zoom = ns.Zoom.Current()
+    want.scale = size / Icons.KIT.size * zoom.scale
+    want.x, want.y = x * zoom.spread / want.scale, y * zoom.spread / want.scale
+  end
+  if widget.secure then
+    want.attributes = Icons.Attributes(widget.key, last.snapshot)
+    want.mouse = shown and settings.click ~= false
+  end
+  return want
+end
+
+local function same(a, b)
+  if a == nil or a.shown ~= b.shown or a.scale ~= b.scale or a.x ~= b.x or a.y ~= b.y or a.mouse ~= b.mouse then
+    return false
+  end
+  for index, pair in ipairs(b.attributes or {}) do
+    if a.attributes[index][2] ~= pair[2] then
+      return false
+    end
+  end
+  return true
+end
+
+local function apply(widget, want)
+  local holder = widget.holder
+  if want.shown then
+    holder:SetScale(want.scale)
+    holder:ClearAllPoints()
+    holder:SetPoint("CENTER", root, "CENTER", want.x, want.y)
+    holder:Show()
+  else
+    holder:Hide()
+  end
+  for _, pair in ipairs(want.attributes or {}) do
+    holder:SetAttribute(pair[1], pair[2])
+  end
+  if widget.secure then
+    buttonMouse(holder, want.mouse)
+  end
+  widget.applied = want
+end
+
+-- Gives a holder its secure state now, or, for a button in combat, marks it pending and queues one layout.
+local function settle(widget, want)
+  if same(widget.applied, want) then
+    widget.pending = nil
+    return
+  end
+  if widget.secure and Lockdown.InCombat() then
+    widget.pending = true
+    Lockdown.Run("layout", Icons.Redraw)
+    return
+  end
+  apply(widget, want)
+  widget.pending = nil
+end
+
+-- An icon leaving the layout. A button that cannot hide in combat stays dimmed and grey until it can, never
+-- invisible, so no unseen button casts.
 local function hide(widget)
-  widget.frame:Hide()
   widget.cooldown:Clear()
   glow(widget, false)
+  settle(widget, wanted(widget, false))
+  if widget.pending then
+    widget.frame:SetAlpha(Icons.DIM_ALPHA)
+    widget.icon:SetDesaturated(true)
+    widget.text:SetText("")
+  end
 end
 
 local function place(widget, size, x, y)
-  local scale = size / Icons.KIT.size
-  widget.frame:SetScale(scale)
-  widget.frame:ClearAllPoints()
-  widget.frame:SetPoint("CENTER", root, "CENTER", x / scale, y / scale)
+  settle(widget, wanted(widget, true, size, x, y))
   widget.slot = { size = size, x = x, y = y }
 end
 
@@ -448,18 +623,33 @@ local function tick()
   end
 end
 
+-- Moves the feet point. The root holds the buttons, so in combat the move waits; returns whether it ran now.
 function Icons.Place(offset)
-  root:ClearAllPoints()
-  root:SetPoint("CENTER", UIParent, "CENTER", offset.x, offset.y)
+  return Lockdown.Run("place", function()
+    root:ClearAllPoints()
+    root:SetPoint("CENTER", UIParent, "CENTER", offset.x, offset.y)
+  end)
 end
 
-function Icons.Build(settings)
+function Icons.Redraw()
+  if last ~= nil then
+    draw()
+  end
+end
+
+-- Redraws the layout through the secure queue: now out of combat, once when combat ends otherwise.
+function Icons.Relayout()
+  return Lockdown.Run("layout", Icons.Redraw)
+end
+
+function Icons.Build(saved)
+  settings = saved
   root = CreateFrame("Frame", "LightwellIcons", UIParent)
   root:SetSize(1, 1)
   root:SetFrameStrata("MEDIUM")
   local checked, taken = mouseOff(root)
   mouse.checked, mouse.taken = mouse.checked + checked, mouse.taken + taken
-  Icons.Place(settings.icons)
+  Icons.Place(saved.icons)
   Icons.root = root
 end
 
@@ -479,6 +669,33 @@ end
 
 function Icons.Widget(key)
   return widgets[key]
+end
+
+-- Report lines: the click setting, each button's attributes, mouse and whether it waits for the end of combat,
+-- and the combat queue.
+function Icons.SecureLines()
+  local lines = { string.format(Text.CLICK_LINE, settings.click ~= false and Text.ON or Text.OFF) }
+  local keys = {}
+  for key, widget in pairs(widgets) do
+    if widget.secure then
+      keys[#keys + 1] = key
+    end
+  end
+  table.sort(keys)
+  for _, key in ipairs(keys) do
+    local widget = widgets[key]
+    local holder = widget.holder
+    lines[#lines + 1] = string.format(Text.SECURE_LINE, key, tostring(holder:GetAttribute("type1") or Text.NONE),
+      tostring(holder:GetAttribute("spell1") or Text.NONE), tostring(holder:GetAttribute("unit1") or Text.TARGET_UNIT),
+      holder.mouseOn and Text.ON or Text.OFF, holder.passFailed and Text.PASS_FAILED or "",
+      widget.pending and Text.YES or Text.NO)
+  end
+  local pending = Lockdown.Pending()
+  lines[#lines + 1] = string.format(Text.QUEUE_LINE, #pending, #pending > 0 and table.concat(pending, ", ") or Text.NONE)
+  for name, err in pairs(Lockdown.errors) do
+    lines[#lines + 1] = string.format(Text.QUEUE_ERROR, name, err)
+  end
+  return lines
 end
 
 -- The error that hid a key's icon (for the session, or for the last paint), or nil.

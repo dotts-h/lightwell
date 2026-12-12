@@ -31,7 +31,7 @@ ns.Features.Register({
     if seal.state == "on" then
       patch.lit = true
       if seal.expires ~= nil and seal.length ~= nil then
-        patch.cooldownAt = { seal.expires - seal.length, seal.length }
+        patch.auraAt = { seal.expires - seal.length, seal.length }
       else
         patch.duration = seal.duration
       end

@@ -5,6 +5,18 @@ local Text = {}
 ns.Text = Text
 
 -- "52m" from ten minutes up, "4:59" from a minute up, "12s" below, "?" when the time is unreadable.
+-- A buff's countdown on its icon: 59, 1:30, 12m.
+function Text.Clock(seconds)
+  seconds = math.max(0, math.ceil(seconds))
+  if seconds >= 600 then
+    return string.format("%dm", math.floor(seconds / 60))
+  end
+  if seconds >= 60 then
+    return string.format("%d:%02d", math.floor(seconds / 60), math.floor(seconds % 60))
+  end
+  return string.format("%d", math.ceil(seconds))
+end
+
 function Text.Time(seconds)
   if seconds == nil then
     return "?"
@@ -35,7 +47,7 @@ end
 
 Text.LOADED = "Lightwell ready: %d icons, %s layout. /lw report"
 Text.HELP = "/lw report | options | layout holy|prot|auto | text on|off | tank [name|clear] | move [text] <x> <y> | "
-  .. "set illum|sanctified|fight|oathwarn <n> | sound on|off | reset"
+  .. "set illum|sanctified|fight|oathwarn|warnshort|warnlong <n> | sound on|off | zoom on|off | click on|off | reset"
 Text.SEP = " · "
 Text.OR = " or "
 Text.YES = "yes"
@@ -205,7 +217,7 @@ Text.GLOW_STATES = {
 }
 Text.ICONS_RANGE = "Range reads for %s: plain %d, secret %d, none %d"
 Text.OPT_TEXT = "Text panel (the v1 lines)"
-Text.SET_USAGE = "/lw set illum|sanctified|fight|oathwarn <number>"
+Text.SET_USAGE = "/lw set illum|sanctified|fight|oathwarn|warnshort|warnlong <number>"
 Text.SET_DONE = "%s = %s"
 Text.SOUND_ON = "Oath sound on"
 Text.SOUND_OFF = "Oath sound off"
@@ -214,6 +226,8 @@ Text.OPTIONS_TITLE = "Lightwell options"
 Text.OPT_SOUND = "Sound when the tank has no Oath"
 Text.OPT_OATH_WARN = "Oath expiry warning: %d min"
 Text.OPT_FIGHT = "Long fight: %d min"
+Text.OPT_WARN_SHORT = "Buff warning, buffs under 5 min: %d s"
+Text.OPT_WARN_LONG = "Buff warning, buffs 5 min or longer: %d s"
 Text.OPT_ILLUMINATION = "Illumination refund if unreadable: %d%%"
 Text.OPT_SANCTIFIED = "Sanctified Judgement max if unreadable: %d%%"
 Text.OPT_NUDGE = "Move HUD"
@@ -249,3 +263,25 @@ Text.NO_READS = "No reads yet."
 Text.FAILED_EVENTS = "Events this client does not have: %s"
 Text.VIEW_FAILED = "Feature %s failed to draw: %s"
 Text.LINES_FAILED = "%s: report lines failed: %s"
+
+-- Round 3: zoom, click-to-cast, the combat queue.
+Text.ON = "on"
+Text.OFF = "off"
+Text.TARGET_UNIT = "target"
+Text.H_SECURE = "== Zoom and click-to-cast =="
+Text.ZOOM_LINE = "Zoom: %s, source %s, camera %s yd, used %s yd, spread %.2f, scale %.2f"
+Text.ZOOM_PROBE = "Zoom probe %s: %s, type %s, sample %s"
+Text.ZOOM_PRESENT = "present"
+Text.ZOOM_ABSENT = "absent"
+Text.ZOOM_USAGE = "/lw zoom on|off. Zoom is %s (source %s)."
+Text.ZOOM_ON = "Zoom on: the HUD follows the camera."
+Text.ZOOM_OFF = "Zoom off: the fixed layout."
+Text.CLICK_LINE = "Click-to-cast: %s (left click casts, right button passes through to the camera)"
+Text.SECURE_LINE = "Button %s: type %s, spell %s, unit %s, mouse %s%s, waits for end of combat %s"
+Text.PASS_FAILED = " (right-button pass-through refused, so mouse off)"
+Text.QUEUE_LINE = "Combat queue: %d pending (%s)"
+Text.QUEUE_ERROR = "Combat queue job %s failed: %s"
+Text.CLICK_USAGE = "/lw click on|off. Click-to-cast is %s."
+Text.CLICK_ON = "Click-to-cast on: left-click an icon to cast it."
+Text.CLICK_OFF = "Click-to-cast off: the icons are click-through."
+Text.AFTER_COMBAT = "%s Applies when combat ends."

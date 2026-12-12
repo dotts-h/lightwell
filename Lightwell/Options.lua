@@ -11,6 +11,8 @@ Options.NUMBERS = {
   { key = "fightMinutes", label = Text.OPT_FIGHT, step = 1, min = 1, max = 30 },
   { key = "illuminationRefundPct", label = Text.OPT_ILLUMINATION, step = 5, min = 0, max = 100 },
   { key = "sanctifiedMaxPct", label = Text.OPT_SANCTIFIED, step = 5, min = 0, max = 100 },
+  { key = "warnShort", label = Text.OPT_WARN_SHORT, step = 1, min = 0, max = 60 },
+  { key = "warnLong", label = Text.OPT_WARN_LONG, step = 10, min = 0, max = 600 },
 }
 
 Options.NUDGES = {
@@ -102,7 +104,9 @@ local function build()
   for _, step in ipairs(Options.NUDGES) do
     local button = ns.Window.Button(frame, step.label, function()
       settings.icons = { x = settings.icons.x + step.x, y = settings.icons.y + step.y }
-      ns.Icons.Place(settings.icons)
+      if not ns.Icons.Place(settings.icons) then
+        ns.Core.Notice(string.format(Text.AFTER_COMBAT, Text.OPT_NUDGE .. "."))
+      end
     end)
     button:SetSize(26, 20)
     if previous == nil then

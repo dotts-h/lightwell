@@ -146,6 +146,10 @@ local function freshWorld()
     timers = {},
     frames = {},
     nextAura = 1,
+    blocked = {},
+    zoom = 15,
+    indoors = false,
+    cvars = { cameraDistanceMaxZoomFactor = "1.9" },
   }
 end
 
@@ -169,6 +173,8 @@ local function new(kind, name, parent, template)
     height = 0,
     mouse = kind == "Button" or kind == "CheckButton" or kind == "EditBox",
     index = #W.frames + 1,
+    protected = template == "SecureActionButtonTemplate",
+    attributes = {},
   }
   setmetatable(widget, {
     __index = function(_, key)
@@ -347,7 +353,26 @@ local function frameMethods(extra)
 end
 
 Methods.Frame = frameMethods()
-Methods.Button = frameMethods()
+Methods.Button = frameMethods({
+  SetAttribute = function(self, name, value)
+    self.attributes[name] = value
+  end,
+  GetAttribute = function(self, name)
+    return self.attributes[name]
+  end,
+  RegisterForClicks = function(self, ...)
+    self.clicks = { ... }
+  end,
+  SetPassThroughButtons = function(self, ...)
+    if W.noPassThrough then
+      error("harness: SetPassThroughButtons refused", 2)
+    end
+    self.passThrough = { ... }
+  end,
+  SetHitRectInsets = function(self, ...)
+    self.hitInsets = { ... }
+  end,
+})
 Methods.Cooldown = frameMethods({
   SetCooldownFromDurationObject = function(self, duration)
     if type(duration) ~= "table" then
@@ -426,6 +451,39 @@ Methods.CheckButton = frameMethods({
     return self.checked == true
   end,
 })
+-- Combat lockdown, as the client enforces it (wiki API_InCombatLockdown): on a protected frame, or a frame that
+-- holds one, these raise ADDON_ACTION_BLOCKED in combat. W.blocked lists every attempt.
+Harness.RESTRICTED = { "SetPoint", "ClearAllPoints", "SetAllPoints", "SetScale", "SetSize", "SetWidth", "SetHeight",
+  "Show", "Hide", "SetAttribute", "EnableMouse", "RegisterForClicks", "SetPassThroughButtons", "SetFrameStrata",
+  "SetFrameLevel", "SetParent", "SetHitRectInsets" }
+
+local function holdsProtected(widget)
+  if widget.protected then
+    return true
+  end
+  for _, child in ipairs(widget.children or {}) do
+    if child.protected then
+      return true
+    end
+  end
+  return false
+end
+
+for _, kind in ipairs({ "Region", "Frame", "Button" }) do
+  for _, name in ipairs(Harness.RESTRICTED) do
+    local plain = Methods[kind][name]
+    if plain ~= nil then
+      Methods[kind][name] = function(self, ...)
+        if W.combat and holdsProtected(self) then
+          W.blocked[#W.blocked + 1] = name
+          error("ADDON_ACTION_BLOCKED: Lightwell tried " .. name .. " on a protected frame in combat", 2)
+        end
+        return plain(self, ...)
+      end
+    end
+  end
+end
+
 Methods.Texture = {
   SetTexture = function(self, texture)
     self.texture = texture
@@ -538,6 +596,10 @@ local function install()
     if not Methods[kind] or kind == "Region" or kind == "Texture" or kind == "FontString" then
       error("harness: CreateFrame cannot make " .. tostring(kind), 2)
     end
+    if template == "SecureActionButtonTemplate" and W.combat then
+      W.blocked[#W.blocked + 1] = "CreateFrame"
+      error("ADDON_ACTION_BLOCKED: Lightwell tried to create a secure button in combat", 2)
+    end
     if template == "ActionButtonSpellAlertTemplate" and W.alertTemplate == false then
       error("harness: unknown template " .. template, 2)
     end
@@ -561,6 +623,30 @@ local function install()
     return widget
   end
   G.issecretvalue = isSecret
+  G.GetCameraZoom = W.zoom ~= "missing" and function()
+    return W.zoom
+  end or nil
+  G.IsIndoors = function()
+    return W.indoors
+  end
+  G.GetCVar = function(name)
+    return W.cvars[name]
+  end
+  G.C_NamePlate = nil
+  G.GameTooltip = {
+    SetOwner = function(self, owner)
+      self.owner = owner
+    end,
+    SetSpellByID = function(self, id)
+      self.spell = id
+    end,
+    Show = function(self)
+      self.shown = true
+    end,
+    Hide = function(self)
+      self.shown = false
+    end,
+  }
   G.print = function(...)
     local parts = {}
     for index = 1, select("#", ...) do

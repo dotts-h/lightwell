@@ -121,6 +121,14 @@ function Report.Lines()
     end
   end
 
+  add(Text.H_SECURE)
+  for _, line in ipairs(ns.Zoom.Lines()) do
+    add(line)
+  end
+  for _, line in ipairs(Icons.SecureLines()) do
+    add(line)
+  end
+
   add(Text.H_BUFF_READS)
   for _, line in ipairs(ns.Auras.Lines(ctx.now)) do
     add(line)
