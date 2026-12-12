@@ -48,7 +48,7 @@ local function stepper(parent, number)
   holder.label = ns.Window.Label(holder, "", "GameFontHighlight")
   holder.label:SetPoint("LEFT", holder, "LEFT", 54, 0)
   local function step(sign)
-    ns.Core.SetValue(number.key, settings[number.key] + sign * number.step)
+    ns.Core.SetValue(number.key, settings[number.key] + sign * number.step, number.layout)
     changed()
   end
   holder.minus = ns.Window.Button(holder, "-", function()

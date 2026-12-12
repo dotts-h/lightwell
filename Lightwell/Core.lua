@@ -433,6 +433,28 @@ function COMMANDS.click(rest)
   reply(word == "on" and Text.CLICK_ON or Text.CLICK_OFF, ran)
 end
 
+-- /lw fade <0.3-1>|off: the out-of-combat opacity. It only feeds the fade of plain frames, so it applies at once,
+-- in combat too.
+function COMMANDS.fade(rest)
+  local word = rest:lower()
+  local value = word == "off" and 1 or tonumber(word)
+  if value == nil then
+    return Core.Notice(string.format(Text.FADE_USAGE, Core.Profile().fade))
+  end
+  local kept = Core.SetValue("fade", value)
+  reply(string.format(Text.FADE_SET, kept), true)
+end
+
+-- /lw scale <0.7-1.4>: the icon size. It moves secure buttons, so in combat it waits for the layout job.
+function COMMANDS.scale(rest)
+  local value = tonumber(rest)
+  if value == nil then
+    return Core.Notice(string.format(Text.SCALE_USAGE, Core.Profile().scale))
+  end
+  local kept, ran = Core.SetValue("scale", value, true)
+  reply(string.format(Text.SCALE_SET, kept), ran)
+end
+
 function COMMANDS.text(rest)
   Core.SetValue("text", rest:lower() == "on")
   ns.Options.Refresh()

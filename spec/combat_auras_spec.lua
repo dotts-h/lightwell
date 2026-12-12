@@ -58,7 +58,11 @@ local function assertLit(key)
   assert.is_true(icon.frame.shown, key .. " shows")
   assert.is_true(icon.lit, key .. " is lit")
   assert.is_false(icon.icon.desaturated, key .. " is not grey")
-  assert.are.equal(1, icon.frame.alpha, key .. " is not dimmed")
+  assert.are.equal(1, icon.stateAlpha, key .. " is not dimmed")
+  if Harness.World().combat then
+    Harness.Advance(0.2)
+    assert.are.equal(1, icon.frame.alpha, key .. " at full opacity in a fight")
+  end
   assert.is_false(icon.missing, key .. " has no warn border")
   for _, piece in ipairs(icon.edges) do
     assert.is_false(piece.shown, key .. " shows no orange edge")

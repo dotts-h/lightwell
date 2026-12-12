@@ -75,6 +75,93 @@ local function groupLines(add, view, snapshot)
   end
 end
 
+local function yes(value)
+  return value and Text.YES or Text.MISSING
+end
+
+-- The flyout's spells through GetFlyoutInfo and GetFlyoutSlotInfo, both UNVERIFIED-IN-CLIENT, in pcall.
+local function flyoutLine(flyout, book)
+  local info = rawget(_G, "GetFlyoutInfo")
+  local slot = rawget(_G, "GetFlyoutSlotInfo")
+  if type(info) ~= "function" or type(slot) ~= "function" or flyout.id == nil then
+    return string.format(Text.FLYOUT_LINE, tostring(flyout.name), Text.MISSING, Text.MISSING)
+  end
+  local ok, _, _, count = pcall(info, flyout.id)
+  count = ok and Read.Plain(count, "number") or nil
+  local parts, plain = {}, false
+  for index = 1, count or 0 do
+    local okSlot, spellID, _, known, name = pcall(slot, flyout.id, index)
+    spellID = okSlot and Read.Plain(spellID, "number") or nil
+    if spellID ~= nil then
+      local family = Families.byRank[spellID]
+      plain = plain or (family ~= nil and book.found[family.id] ~= nil)
+      parts[#parts + 1] = string.format(Text.FLYOUT_ONE, tostring(Read.Plain(name, "string") or (family and Families.byId[family.id].name) or "?"), spellID,
+        Read.Plain(known, "boolean") and Text.KNOWN_WORD or Text.NOT_KNOWN_WORD)
+    end
+  end
+  return string.format(Text.FLYOUT_LINE, tostring(flyout.name), #parts > 0 and table.concat(parts, ", ") or Text.NONE,
+    plain and Text.YES or Text.NO)
+end
+
+-- The Spellbook section (docs/DESIGN-R4.md, Probe lines in /lw report).
+local function spellbookLines(add, snapshot)
+  local book = snapshot.book or { status = "unreadable", found = {}, unlisted = {}, probe = {} }
+  local probe = book.probe
+  local api = probe.api or ns.Book.Api()
+  add(Text.H_SPELLBOOK)
+  add(string.format(Text.BOOK_API, yes(api.GetNumSpellBookSkillLines), yes(api.GetSpellBookSkillLineInfo),
+    yes(api.GetSpellBookItemInfo), yes(api.IsSpellBookItemLowRank), yes(api.FindSpellBookSlotForSpell), yes(api.GetNumSpellTabs),
+    yes(api.GetSpellTabInfo), yes(api.GetSpellBookItemInfoGlobal)))
+  local lines = {}
+  for index, line in ipairs(probe.lines or {}) do
+    lines[#lines + 1] = string.format("%d %s %d", index, line.name, line.count)
+  end
+  add(string.format(Text.BOOK_LINE, #lines, table.concat(lines, ", "), probe.read or 0, probe.lowSkipped or 0, probe.lowErrors or 0,
+    probe.futureSkipped or 0, probe.flyoutSkipped or 0, probe.passiveSkipped or 0, probe.secretItems or 0, tostring(probe.via or "rank IDs"),
+    book.status))
+  if book.status == "unreadable" then
+    add(string.format(Text.BOOK_UNREADABLE, tostring(probe.why or "?")))
+  end
+  for _, flyout in ipairs(probe.flyouts or {}) do
+    add(flyoutLine(flyout, book))
+  end
+  local walk, checkOnly, walkOnly, checkNames = 0, 0, 0, {}
+  for _, row in ipairs(Families.LIST) do
+    local spell = snapshot[row.id]
+    if spell ~= nil and spell.known == true then
+      if spell.via == "book" or spell.via == "both" then
+        walk = walk + 1
+        walkOnly = walkOnly + (spell.via == "book" and 1 or 0)
+      else
+        checkOnly = checkOnly + 1
+        checkNames[#checkNames + 1] = row.name
+      end
+    end
+  end
+  add(string.format(Text.KNOWN_BY, walk, checkOnly, #checkNames > 0 and (" (" .. table.concat(checkNames, ", ") .. ")") or "", walkOnly))
+  local unlisted = {}
+  for _, entry in ipairs(book.unlisted or {}) do
+    unlisted[#unlisted + 1] = string.format("%s %d", Families.byId[entry.id].name, entry.spellID)
+  end
+  add(string.format(Text.UNLISTED_LINE, #unlisted > 0 and table.concat(unlisted, ", ") or Text.NONE))
+  local found = book.found and book.found.holyLight
+  local byName = Read.SpellInfo(Spells.Name("holyLight"))
+  add(string.format(Text.RANK_CHECK, found and tostring(found.spellID) or Text.NONE, found and tostring(found.rankText) or "",
+    byName and tostring(byName.spellID) or Text.NONE, tostring(Read.Known(635))))
+  add(string.format(Text.EXORCISM_SET, tostring(probe.exorcismSet or "none")))
+  local events = {}
+  local failed = {}
+  for _, event in ipairs(ns.Core.failedEvents) do
+    failed[event] = true
+  end
+  for _, event in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP", "LEARNED_SPELL_IN_TAB" }) do
+    events[#events + 1] = event .. " " .. (failed[event] and Text.REFUSED or Text.OK)
+  end
+  local walks = ns.Core.walks
+  add(string.format(Text.EVENTS_LINE, table.concat(events, ", "), walks.last and string.format("%.1f", walks.last.at) or "?",
+    walks.last and walks.last.event or "?", walks.inCombat, walks.error or Text.NONE))
+end
+
 local function layoutLines(add, snapshot)
   local info = ns.Core.Spec()
   add(Text.H_LAYOUT)
@@ -89,6 +176,7 @@ local function layoutLines(add, snapshot)
     add(string.format(Text.LAYOUT_NO_POINTS, tostring(info.why)))
   end
   local view = Icons.view
+  spellbookLines(add, snapshot)
   if view == nil then
     return
   end
@@ -141,6 +229,9 @@ local function layoutLines(add, snapshot)
     add(string.format(Text.APPLIED_LINE, string.format("%.1f", record.at or 0), state.spread, state.zoomScale, state.scale, state.gap, state.zone,
       record.inputs.offset.x, record.inputs.offset.y, record.inputs.screen.w, record.inputs.screen.h, tostring(record.spec),
       tostring(record.profileName), view.frozen and Text.YES or Text.NO))
+  end
+  for _, line in ipairs(ns.Fade.Lines()) do
+    add(line)
   end
   for _, line in ipairs(Icons.Lines()) do
     add(line)

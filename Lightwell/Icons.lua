@@ -31,6 +31,7 @@ Icons.WASH_ALPHA = 0.5
 Icons.MANA_TINT = { 122 / 255, 180 / 255, 1 }
 Icons.WARN = { 1, 0.45, 0.1 }
 Icons.DIM_ALPHA = 0.5
+Icons.LABEL_ALPHA = 0.5
 Icons.TICK = 0.2
 Icons.TONES = {
   ok = { 1, 1, 1 },
@@ -140,7 +141,28 @@ function Icons.Attributes(key)
   }
 end
 
+-- Hover only sets a flag the fade reads (Fable R4 clear-zone review, W2).
+local function track()
+  for key, widget in pairs(widgets) do
+    if (Icons.shown and Icons.shown[key]) or widget.pending then
+      ns.Fade.Track(key, widget.frame, { state = widget.stateAlpha, glow = widget.glowing, warn = widget.ending,
+        hover = widget.holder.hover })
+    else
+      ns.Fade.Untrack(key)
+    end
+  end
+end
+
+local function refade()
+  if last ~= nil then
+    track()
+    ns.Fade.Update(last.context.profile.fade, GetTime())
+  end
+end
+
 local function showTip(button)
+  button.hover = true
+  refade()
   local info = Read.SpellInfo(button:GetAttribute("spell1") or "")
   if info ~= nil then
     pcall(GameTooltip.SetOwner, GameTooltip, button, "ANCHOR_RIGHT")
@@ -149,7 +171,9 @@ local function showTip(button)
   end
 end
 
-local function hideTip()
+local function hideTip(button)
+  button.hover = nil
+  refade()
   pcall(GameTooltip.Hide, GameTooltip)
 end
 
@@ -451,8 +475,9 @@ local function paint(key, snapshot, patch)
   widget.lit = patch.lit
   widget.blocked = patch.blocked ~= nil
   widget.icon:SetDesaturated(widget.blocked or patch.lit == false)
-  widget.frame:SetAlpha(patch.lit == false and Icons.DIM_ALPHA or 1)
+  widget.stateAlpha = patch.lit == false and Icons.DIM_ALPHA or 1
   local left, ending = clock(widget, patch)
+  widget.ending = ending or nil
   pcall(widget.cooldown.SetHideCountdownNumbers, widget.cooldown, left ~= nil)
   local words = patch.blocked or patch.text or left
   widget.text:SetText(words or "")
@@ -550,7 +575,7 @@ local function hide(widget)
   glow(widget, false)
   settle(widget, wanted(widget, false))
   if widget.pending then
-    widget.frame:SetAlpha(Icons.DIM_ALPHA)
+    widget.stateAlpha = Icons.DIM_ALPHA
     widget.icon:SetDesaturated(true)
     widget.text:SetText("")
   end
@@ -559,6 +584,70 @@ end
 local function place(widget, slot)
   settle(widget, wanted(widget, true, slot))
   widget.slot = slot
+end
+
+local labels = {}
+local markers = {}
+
+local function fontString(parent, font)
+  local text = parent:CreateFontString(nil, "OVERLAY", font)
+  text:SetJustifyH("CENTER")
+  return text
+end
+
+-- The group labels and the +N markers: plain FontStrings on the mouse-off root, placed from the plan the draw uses
+-- (the record in combat). Labels show out of combat only, at a flat 0.5; markers fade with the icons.
+local function drawExtras(view)
+  local plan = view.plan
+  local combat = Lockdown.InCombat()
+  local showLabels = last.context.profile.labels ~= false and not combat
+  local seenLabel, seenMarker = {}, {}
+  for _, label in ipairs(plan.labels) do
+    local text = labels[label.group] or fontString(root, "GameFontNormalSmall")
+    labels[label.group] = text
+    if showLabels and not label.hidden then
+      text:SetText(label.text)
+      text:ClearAllPoints()
+      text:SetPoint("CENTER", root, "CENTER", label.x, label.y)
+      text:SetAlpha(Icons.LABEL_ALPHA)
+      text:Show()
+      seenLabel[label.group] = true
+    end
+  end
+  for group, entry in pairs(plan.groups) do
+    if entry.marker ~= nil then
+      local text = markers[group] or fontString(root, "GameFontNormal")
+      markers[group] = text
+      text:SetText(string.format(Text.MARKER, entry.marker.n))
+      if text.x ~= entry.marker.x or text.y ~= entry.marker.y then
+        text:ClearAllPoints()
+        text:SetPoint("CENTER", root, "CENTER", entry.marker.x, entry.marker.y)
+        text.x, text.y = entry.marker.x, entry.marker.y
+      end
+      text:Show()
+      seenMarker[group] = true
+      ns.Fade.Track("+" .. group, text, { state = 1 })
+    end
+  end
+  for group, text in pairs(labels) do
+    if not seenLabel[group] then
+      text:Hide()
+    end
+  end
+  for group, text in pairs(markers) do
+    if not seenMarker[group] then
+      text:Hide()
+      ns.Fade.Untrack("+" .. group)
+    end
+  end
+end
+
+function Icons.Label(group)
+  return labels[group]
+end
+
+function Icons.Marker(group)
+  return markers[group]
 end
 
 -- The view a draw uses: in combat the applied record (the freeze), else the live plan.
@@ -624,6 +713,9 @@ local function draw()
     end
   end
   Icons.shown = seen
+  track()
+  drawExtras(view)
+  ns.Fade.Update(last.context.profile.fade, GetTime())
   if not view.frozen then
     Layout.Save(view, GetTime())
   end

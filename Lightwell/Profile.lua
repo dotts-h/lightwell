@@ -16,10 +16,10 @@ Profile.PLACE = { auras = "left", buffs = "left", heals = "right", strike = "und
 
 -- Numbers with their range and step: the panel's sliders, /lw set and the clamp all read this one table.
 Profile.NUMBERS = {
-  { key = "fade", default = 0.4, min = 0.3, max = 1, step = 0.05 },
-  { key = "scale", default = 1, min = 0.7, max = 1.4, step = 0.05 },
-  { key = "gap", default = 20, min = 8, max = 48, step = 4 },
-  { key = "zone", default = 1, min = 0.8, max = 1.3, step = 0.05 },
+  { key = "fade", default = 0.4, min = 0.3, max = 1, step = 0.05, label = Text.OPT_FADE },
+  { key = "scale", default = 1, min = 0.7, max = 1.4, step = 0.05, label = Text.OPT_SCALE, layout = true },
+  { key = "gap", default = 20, min = 8, max = 48, step = 4, layout = true },
+  { key = "zone", default = 1, min = 0.8, max = 1.3, step = 0.05, layout = true },
   { key = "oathWarnMinutes", default = 5, min = 1, max = 30, step = 1, label = Text.OPT_OATH_WARN },
   { key = "fightMinutes", default = 8, min = 1, max = 30, step = 1, label = Text.OPT_FIGHT },
   { key = "illuminationRefundPct", default = 50, min = 0, max = 100, step = 5, label = Text.OPT_ILLUMINATION },

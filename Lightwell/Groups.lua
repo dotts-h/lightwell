@@ -265,8 +265,9 @@ function Groups.Layout(members, sides, state)
     end
     local text = Groups.LABELS[group]
     local width = #text * Groups.LABEL.char
+    -- Left of the whole reserved line, so the label never sits in a slot a spell can fill later.
     local cell = entry.cells[1]
-    local firstEdge = math.min(cell.first, cell.slots[1].x) - lineIcon / 2
+    local firstEdge = -(Groups.PER_LINE / 2 - 0.5) * linePitch - lineIcon / 2
     entry.label = { x = firstEdge - Groups.MARGIN - width / 2, y = cell.y, w = width, h = Groups.LABEL.height, text = text,
       group = group }
     plan.groups[group] = entry

@@ -150,7 +150,7 @@ describe("buff state on the icons", function()
   it("dims the seal, the aura, the Blessing and Righteous Fury while none is up", function()
     for _, key in ipairs({ "sealRighteousness", "devotion", "might", "righteousFury" }) do
       assert.is_true(widget(key).icon.desaturated, key)
-      assert.are.equal(0.5, widget(key).frame.alpha, key)
+      assert.are.equal(0.5, widget(key).stateAlpha, key)
     end
   end)
 
@@ -162,7 +162,7 @@ describe("buff state on the icons", function()
     refresh()
     for _, key in ipairs({ "sealRighteousness", "devotion", "might", "righteousFury" }) do
       assert.is_false(widget(key).icon.desaturated, key)
-      assert.are.equal(1, widget(key).frame.alpha, key)
+      assert.are.equal(1, widget(key).stateAlpha, key)
     end
   end)
 

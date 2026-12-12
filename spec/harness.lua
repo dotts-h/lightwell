@@ -173,6 +173,7 @@ local function freshWorld()
     timers = {},
     frames = {},
     nextAura = 1,
+    updaters = {},
     blocked = {},
     zoom = 15,
     indoors = false,
@@ -276,6 +277,9 @@ Methods.Region = {
     return true
   end,
   SetAlpha = function(self, alpha)
+    if self.protected or self.name == "LightwellIcons" then
+      error("harness: the fade touched a button or the root", 2)
+    end
     self.alpha = alpha
   end,
   GetParent = function(self)
@@ -297,6 +301,9 @@ local function frameMethods(extra)
   local methods = {
     SetScript = function(self, script, handler)
       self.scripts[script] = handler
+      if script == "OnUpdate" then
+        W.updaters[self] = handler
+      end
     end,
     GetScript = function(self, script)
       return self.scripts[script]
@@ -1164,9 +1171,43 @@ function Harness.Fire(event, ...)
   end
 end
 
--- Moves the clock and runs every timer that falls due, in order.
+-- Runs every OnUpdate script once with the time since the last frame.
+local function frames(elapsed)
+  local list = {}
+  for frame, handler in pairs(W.updaters) do
+    list[#list + 1] = { frame, handler }
+  end
+  for _, pair in ipairs(list) do
+    if W.updaters[pair[1]] == pair[2] then
+      pair[2](pair[1], elapsed)
+    end
+  end
+end
+
+-- Moves the clock and runs every timer that falls due, in order, with an OnUpdate frame every 0.05 s while any
+-- OnUpdate script is set.
 function Harness.Advance(seconds)
   local target = W.time + seconds
+  while W.time < target do
+    if next(W.updaters) ~= nil then
+      local from = W.time
+      Harness.RunTimers(math.min(from + Harness.FRAME, target))
+      frames(W.time - from)
+    else
+      local nextAt = target
+      for _, timer in ipairs(W.timers) do
+        if not timer.cancelled and timer.at < nextAt then
+          nextAt = math.max(timer.at, W.time)
+        end
+      end
+      Harness.RunTimers(nextAt)
+    end
+  end
+end
+
+Harness.FRAME = 0.05
+
+function Harness.RunTimers(target)
   while true do
     local due, dueIndex
     for index, timer in ipairs(W.timers) do
