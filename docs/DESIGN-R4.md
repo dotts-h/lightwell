@@ -48,6 +48,16 @@ right = { { "divineProtection", "divineShield", "bop", "layOnHands", "holyLight"
 - The groups sit in fixed places around your character. **Buffs** and **Auras** are on your left, **Heals** and the friendly **Utilities** are on your right, and the Utilities you aim at an enemy are under your feet.
 - A spell with no group is listed in `/lw report`. Nothing is dropped without a line saying so.
 
+## Mockups
+
+Each PNG is rendered by headless Chrome from the HTML next to it. `docs/mockups/hud.js` places the icons with this document's rules: groups, shelves, `order`, columns of 5, outer groups after inner ones, Strike centred in lines of 8, and `+N` overflow. The spacing is stretched so each icon can carry its name. In game the pitch is 36 u and the names show in the tooltip. The dashed outlines are notes in the mockup only.
+
+| State | Image |
+|---|---|
+| Level 13 Protection, now: 15 icons | ![Level 13 Protection](mockups/r4-level13-prot.png) |
+| Level 30 Protection, growth: 28 icons | ![Level 30 Protection](mockups/r4-level30-growth.png) |
+| Level 60 Holy: 39 icons | ![Level 60 Holy](mockups/r4-holy-60.png) |
+
 ## The four groups
 
 ### Group membership rules

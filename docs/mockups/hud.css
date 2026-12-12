@@ -1,0 +1,90 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1600px; height: 1000px; overflow: hidden; }
+body {
+  font-family: "Segoe UI", "Frutiger", Arial, sans-serif;
+  color: #e8e2d0;
+  background:
+    radial-gradient(ellipse 520px 120px at 800px 612px, rgba(120, 140, 90, 0.35), rgba(0, 0, 0, 0) 70%),
+    radial-gradient(ellipse 900px 600px at 800px 420px, #2a3324 0%, #161c15 55%, #0b0e0b 100%);
+  position: relative;
+}
+body::before {
+  content: "";
+  position: absolute; inset: 0;
+  background:
+    repeating-radial-gradient(circle at 30% 80%, rgba(255,255,255,0.015) 0 2px, rgba(0,0,0,0) 2px 9px),
+    linear-gradient(180deg, rgba(40,60,80,0.35) 0%, rgba(0,0,0,0) 35%);
+  pointer-events: none;
+}
+#title {
+  position: absolute; left: 32px; top: 22px;
+  font-size: 26px; font-weight: 600; color: #f3d58a; letter-spacing: 0.3px;
+  text-shadow: 0 2px 3px #000;
+}
+#subtitle { position: absolute; left: 32px; top: 60px; font-size: 15px; color: #b9b19a; }
+#hero { position: absolute; left: 0; top: 0; width: 1600px; height: 1000px; }
+.icon {
+  position: absolute; width: 52px; height: 52px;
+  border: 2px solid #050505;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px rgba(255, 214, 140, 0.45), 0 3px 6px rgba(0,0,0,0.8);
+  overflow: hidden;
+}
+.art { position: absolute; inset: 0; }
+.art svg { position: absolute; left: 7px; top: 5px; width: 34px; height: 34px; opacity: 0.9; }
+.abbr {
+  position: absolute; left: 0; right: 0; bottom: 1px; text-align: center;
+  font: 700 12px "Georgia", serif; color: #fff7dc; text-shadow: 0 0 2px #000, 0 1px 2px #000;
+}
+.gloss { position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 40%, rgba(0,0,0,0.35) 100%); }
+.dim { filter: grayscale(1) brightness(0.8); opacity: 0.5; }
+.sweep { position: absolute; inset: 0; }
+.cd {
+  position: absolute; left: 0; right: 0; top: 11px; text-align: center;
+  font: 700 20px "Arial Black", Arial, sans-serif; color: #fff;
+  -webkit-text-stroke: 1px #000; text-shadow: 0 0 3px #000;
+}
+.timer {
+  position: absolute; left: 0; right: 0; bottom: 1px; text-align: center;
+  font: 700 13px Arial, sans-serif; color: #fff; text-shadow: 0 0 2px #000, 0 0 3px #000;
+  background: linear-gradient(0deg, rgba(0,0,0,0.75), rgba(0,0,0,0));
+}
+.timer.warn { color: #ff5a3c; }
+.missing { box-shadow: inset 0 0 0 3px #ff7a1a; position: absolute; inset: 0; }
+.out { position: absolute; inset: 0; background: rgba(204, 26, 26, 0.45); }
+.badge {
+  position: absolute; width: 20px; height: 14px; border-radius: 3px;
+  font: 700 9px Arial, sans-serif; line-height: 14px; text-align: center;
+  background: #2f9e44; color: #fff; box-shadow: 0 0 0 1px #000;
+}
+.name {
+  position: absolute; width: 100px; text-align: center;
+  font-size: 12px; line-height: 14px; color: #efe8d4;
+  text-shadow: 0 1px 2px #000, 0 0 3px #000;
+}
+.rank { color: #a9a08a; }
+.glabel {
+  position: absolute; font: 700 13px "Segoe UI", Arial, sans-serif; letter-spacing: 2px;
+  color: rgba(243, 213, 138, 0.85); text-shadow: 0 1px 2px #000;
+}
+.frame {
+  position: absolute; border: 1px dashed rgba(243, 213, 138, 0.28); border-radius: 10px;
+  background: rgba(255, 255, 255, 0.025);
+}
+.more {
+  position: absolute; width: 52px; height: 52px; border: 1px dashed rgba(255,255,255,0.4); border-radius: 4px;
+  font: 700 16px Arial, sans-serif; color: #ddd; display: flex; align-items: center; justify-content: center;
+}
+#legend {
+  position: absolute; left: 32px; right: 32px; bottom: 18px; height: 70px;
+  border-top: 1px solid rgba(243,213,138,0.25); padding-top: 10px;
+  font-size: 13px; line-height: 19px; color: #c9c1a8;
+  display: flex; gap: 26px; flex-wrap: wrap;
+}
+#legend b { color: #f3d58a; font-weight: 600; }
+.chip { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin-right: 5px; border: 1px solid #000; border-radius: 2px; }
+#counts {
+  position: absolute; right: 32px; top: 22px; text-align: right;
+  font-size: 14px; line-height: 20px; color: #c9c1a8;
+}
+#counts b { color: #f3d58a; }
