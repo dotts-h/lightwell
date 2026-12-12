@@ -36,8 +36,13 @@ Harness.CATALOG = {
   [20154] = "Seal of Righteousness", [20162] = "Seal of the Crusader", [1310994] = "Swift Judgement",
   [678] = "Holy Strike", [679] = "Holy Strike", [10333] = "Holy Strike", [853] = "Hammer of Justice",
   [10308] = "Hammer of Justice", [26573] = "Consecration", [20924] = "Consecration", [20925] = "Holy Shield",
-  [1239570] = "Holy Shield", [25780] = "Righteous Fury",
+  [1239570] = "Holy Shield", [25780] = "Righteous Fury", [407627] = "Righteous Fury",
+  [10290] = "Devotion Aura", [19834] = "Blessing of Might", [20287] = "Seal of Righteousness",
 }
+
+-- What Forever does to addon aura reads in a fight (AKForeverCombatTimers Buffs.lua:3-7, cited in Huntledge
+-- docs/design/h2s-style.md:149): a lookup by name answers nil and an indexed or instance read raises.
+Harness.HIDDEN_AURA_ERROR = "GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'Lightwell'"
 
 -- Spells a level-13 Protection Paladin knows (rank IDs as Classic trains them).
 Harness.LEVEL_13 = { 635, 20154, 21082, 20271, 465, 19740, 1152, 633, 498, 1022, 678, 853, 25780 }
@@ -708,9 +713,12 @@ local function install()
   G.GetSpellBaseCooldown = function(id)
     return W.baseCooldowns[id] or 0, 0
   end
+  local function hidden()
+    return W.foreverCombat and W.combat
+  end
   G.C_UnitAuras = {
     GetAuraDataBySpellName = function(token, name, filter)
-      if W.byNameBlind then
+      if W.byNameBlind or hidden() then
         return nil
       end
       local list = W.auras[token]
@@ -725,6 +733,10 @@ local function install()
       return nil
     end,
     GetAuraDataByIndex = function(token, index, filter)
+      if hidden() then
+        error(Harness.HIDDEN_AURA_ERROR)
+      end
+      W.indexReads = (W.indexReads or 0) + 1
       local list = W.auras[token]
       if list == "secret" then
         return Harness.Secret({})
@@ -741,6 +753,9 @@ local function install()
       return nil
     end,
     GetAuraDataByAuraInstanceID = function(token, id)
+      if hidden() then
+        error(Harness.HIDDEN_AURA_ERROR)
+      end
       local list = W.auras[token]
       if list == "secret" then
         return Harness.Secret({})
