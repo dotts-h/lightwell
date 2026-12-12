@@ -239,6 +239,7 @@ Horia asked for two things on 12 Dec 2026. The HUD should hug the character when
 | `GetCameraZoom()` | the zoom source | HealKit `Showcase.lua:588` calls it on this client. warcraft.wiki.gg API_GetCameraZoom (saved in `_research/r3`) says it returns the set zoom and ignores collisions | in-client reference use; the value range is probe-only |
 | `GetCVar("cameraDistanceMaxZoomFactor")` | probe only (the max zoom) | wiki; not called by any reference | UNVERIFIED-IN-CLIENT, probe |
 | `C_NamePlate.GetNamePlateForUnit("player")` | probe only (a personal nameplate to follow) | classic_era `NamePlateDocumentation.lua` lists it; Classic has no personal nameplate by default | UNVERIFIED-IN-CLIENT, probe |
+| `IsIndoors()` | the indoor cap: walls push the camera in, and `GetCameraZoom` does not see that | wiki; Classic-era API, no reference calls it | UNVERIFIED-IN-CLIENT, probe |
 | `CVAR_UPDATE` | not used; zoom is polled | HealKit `Config.lua:2249` registers it | not needed |
 | `SecureActionButtonTemplate`, `type`/`spell`/`unit` attributes | the click-to-cast icon | Moonwell `Buffs.lua:493-506` and HealKit `BuffHelper.lua:1650-1652` on this client; classic_era `SecureTemplates.lua:387-395` (`spell` by name means `CastSpellByName`, the highest rank) | in-client reference use |
 | `RegisterForClicks("AnyUp", "AnyDown")` and `useOnKeyDown = false` | one cast per click, on mouse up | Moonwell `Buffs.lua:506`; HealKit `Config.lua:1054`; `SecureTemplates.lua:790-808` (a mouse press never uses key-down) | in-client reference use |
@@ -264,6 +265,7 @@ A 0.1 s ticker reads the zoom. It does nothing when the value moved less than 0.
 | `SPREAD_NEAR` | 2.2 | the icon offsets from the feet point are multiplied by this, so the ring opens around a model that fills the screen |
 | `SCALE_NEAR` | 1.3 | the icons grow a little with the model |
 | `STEP` | 0.05 yd | smaller moves are ignored |
+| `INDOOR_ZOOM` | 6 yd | indoors the zoom used is at most this. The camera is usually pushed in there (a heuristic, Fable R3 B1) |
 
 At zoom 15 or more, both factors are exactly 1, so the layout is byte-for-byte the fixed one. `/lw zoom off` uses factors of 1 too. `/lw move` still moves the feet point, and the spread applies around it. No camera function is hooked or called. Reading `GetCameraZoom` is the only contact.
 
@@ -276,14 +278,16 @@ Each spell icon is one `SecureActionButtonTemplate` button from the single facto
 - `unit1 = "player"` for seals, auras, Righteous Fury and Blessings;
 - no unit for the rest, so they act on the target like an action button, and a helpful spell with no friendly target follows the client's own auto self-cast.
 
-The left button casts. The right button passes through to the world. The visual icon (textures, sweep, text, border, glow) is a plain child frame of the button with the mouse off. The Seal icon casts the seal it shows (the last one tracked out of combat). Mana and consumables cast nothing.
+The left button casts. The right button passes through to the world. `/lw click off` turns the mouse off on every button, which gives back the fully click-through HUD (Fable R3 B2). If `SetPassThroughButtons` fails, that button's mouse is turned off, so a right-drag is never eaten. The report says which buttons it affected. The visual icon (textures, sweep, text, border, glow) is a plain child frame of the button with the mouse off. The Seal icon casts the seal it shows (the last one tracked out of combat). Mana and consumables cast nothing.
 
 ### Combat lockdown
 
-- A button is created, shown, hidden, moved, scaled or given attributes only out of combat. In combat that work goes to `Lockdown.Run(name, fn)`: one job per name, the last write wins, and the jobs run in order on `PLAYER_REGEN_ENABLED`. The jobs are `build`, `attributes` and `layout`.
+- In combat the client blocks these on a protected frame, its parents and any frame it is anchored to: Show, Hide, SetPoint, ClearAllPoints, SetAllPoints, SetScale, SetSize, SetWidth, SetHeight, SetParent, SetAttribute, EnableMouse, RegisterForClicks, SetPassThroughButtons, SetFrameStrata and SetFrameLevel. A `pcall` does not help, because the client still raises `ADDON_ACTION_BLOCKED`. Sources: wiki API_InCombatLockdown and Secure_Execution_and_Tainting (saved in `_research/r3`), Moonwell `Frames.lua:61-120`, HealKit `Bindings.lua:190`.
+- A button is created, shown, hidden, moved, scaled or given attributes only out of combat, and the gate is `InCombatLockdown()` at call time. In combat that work goes to `Lockdown.Run(name, fn)`: one job per name, the last write wins, and the jobs run in order on `PLAYER_REGEN_ENABLED`. The jobs are `build`, `attributes` and `layout`.
 - The root is a parent of protected frames, so it is never moved, shown or hidden in combat either. `/lw move`, `/lw layout`, `/lw zoom` and the options nudges save the setting at once. They queue the layout and say "after combat" in one short HUD line.
-- In combat the visual frames change freely: texture, desaturation, colour, alpha, cooldown and text. An icon that would hide goes to alpha 0 until combat ends, and its button stays clickable (an invisible button is a known limit). An icon that newly appears in combat waits for the end of combat.
-- Zoom changes in combat coalesce into one `layout` job.
+- In combat the visual frames change freely: texture, desaturation, colour, alpha, cooldown and text. An icon that would hide is dimmed until combat ends, never alpha 0, so no invisible button can cast. An icon that newly appears in combat waits for the end of combat.
+- Zoom changes in combat coalesce into one `layout` job. Known limit: the HUD does not follow the zoom during a fight (the brief's rule). It moves once when the fight ends.
+- The Seal button casts the seal shown when combat started. A swap from the action bar mid-fight changes the icon's art but not its click until the fight ends.
 - There are no hooks, no Blizzard globals written and no secure snippets.
 
 ### Timers and states

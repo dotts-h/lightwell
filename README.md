@@ -4,7 +4,9 @@ Lightwell is a Paladin ability HUD for WoW Forever 1.60.1 (Interface 16001). You
 
 An icon appears once you have learned its spell. A level-13 Protection Paladin sees 12 icons, and Consecration, Retribution Aura, Holy Shield and Swift Judgement join as they are learned. With most talent points in Holy, Lightwell switches to the Holy layout, where Oath of Light, Light's Vigil, Holy Shock, Infusion of Light, Forbearance, Cleanse, the mana forecast and consumables all live on icons.
 
-Lightwell is display only. It never casts, targets or moves, and no icon takes a click: clicks and camera drags pass through to HealKit and the world. Only the report and options windows take the mouse, and only while open.
+Lightwell never casts, targets or moves by itself. Since round 3, your own **left click** on an icon casts that spell, as an action button would: self buffs (seals, auras, Righteous Fury, Blessings) on you, the rest on your target. The right button passes through, so a right-drag turns the camera even when it starts on an icon. Only the small icon buttons take the mouse, plus the report and options windows while open. `/lw click off` makes the icons click-through again.
+
+The HUD follows the camera. Zoomed in or indoors, the icons spread out around your character and grow a little. From 15 yards out it is the fixed layout. In combat the icons hold their place, because the game locks secure buttons, and they move once the fight ends. Buffs show their time left (`59`, `1:30`, `12m`), and turn red in their last 10 s (60 s for buffs of 5 minutes or more).
 
 ## Layouts
 
@@ -30,13 +32,15 @@ When HealKit's Quick Buff already watches party Blessings, Lightwell checks only
 
 ## Commands
 
-- `/lw` or `/lw report` opens the report: the layout and why, every icon with its spell ID or why it is hidden, the click-through check, and how each read answered. Press **Copy**, then Ctrl+C.
+- `/lw` or `/lw report` opens the report: the layout and why, every icon with its spell ID or why it is hidden, the mouse check, the zoom probe, each button's spell and unit, the combat queue, your buffs' last reads, and how each read answered. Press **Copy**, then Ctrl+C.
 - `/lw layout holy|prot|auto` picks the layout.
 - `/lw text on|off` shows the v1 text lines too (off by default).
-- `/lw move <x> <y>` moves the icons relative to the screen centre (default 0, -100). `/lw move text <x> <y>` moves the text panel.
+- `/lw move <x> <y>` moves the icons relative to the screen centre (default 0, -100). `/lw move text <x> <y>` moves the text panel. In combat the icons move when the fight ends.
+- `/lw zoom on|off` makes the HUD follow the camera zoom, or keeps the fixed layout. `/lw zoom` alone says which.
+- `/lw click on|off` turns click-to-cast on or off.
 - `/lw options` opens a toggle per feature, the text panel, the Oath sound, the fallback numbers and icon nudges.
 - `/lw tank <name>` sets the tank (or target the tank and type `/lw tank`). `/lw tank clear` clears it.
-- `/lw set illum|sanctified|fight|oathwarn <n>`, `/lw sound on|off` and `/lw reset`.
+- `/lw set illum|sanctified|fight|oathwarn|warnshort|warnlong <n>`, `/lw sound on|off` and `/lw reset`.
 
 The only chat line is the one at login, for example `Lightwell ready: 12 icons, prot layout. /lw report`. Command replies show near the HUD for a few seconds.
 

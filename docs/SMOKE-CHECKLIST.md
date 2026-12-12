@@ -20,10 +20,10 @@ If a step fails, type `/lw report`, press **Copy**, press Ctrl+C, and paste the 
 
 3. Out of combat, left-click and right-click the world, an NPC and the ground.
    *Expected:* targeting and interaction work exactly as without Lightwell.
-4. Left-click and right-click **directly on the icons**: under your feet, on the left and on the right.
-   *Expected:* every click goes through to whatever is behind. No icon highlights, casts, drags or eats a click.
-5. Hold the left mouse button and drag, then the right mouse button. Start each drag **on top of an icon** too.
-   *Expected:* the camera turns, and with the right button your character turns, from every start point.
+4. (Changed in round 3.) Right-click **directly on the icons**: under your feet, on the left and on the right.
+   *Expected:* the right click goes through to whatever is behind. No icon casts on a right click. Left-clicking an icon casts it; see step 37.
+5. Hold the right mouse button and drag. Start the drag on open ground, then **on top of an icon**.
+   *Expected:* the camera and your character turn from every start point. A left-drag that starts on an icon does not turn the camera, because the icon takes the left press, as an action button does. Start left-drags off the icons, or use `/lw click off`.
 6. Repeat steps 4 and 5 in combat, with a training dummy or a mob.
    *Expected:* the same.
 7. Click-heal with HealKit on its party frames: left, right and modifier clicks, in and out of combat. Include a frame under or next to an icon (move the icons with `/lw move 0 0` if needed, then `/lw move 0 -100` to put them back).
@@ -80,6 +80,41 @@ If a step fails, type `/lw report`, press **Copy**, press Ctrl+C, and paste the 
     *Expected:* the v1 text lines appear in a small tooltip panel, and go away again.
 24. Type `/lw move 0 -150`, then `/lw move 0 -100`.
     *Expected:* the whole HUD moves down, then back.
+
+## 5b. Round 3: zoom, click-to-cast, timers
+
+Steps marked **(combat)** need a training dummy or a mob.
+
+37. **Click-to-cast, out of combat.** Left-click each icon once, waiting for each cast: Seal, Judgement (with a hostile target), Holy Strike, Hammer of Justice, Righteous Fury, Devotion Aura, Blessing of Might, Divine Protection, Blessing of Protection, Lay on Hands, Holy Light, Purify.
+    *Expected:* each click casts that icon's spell once, at your highest rank. Seals, Devotion Aura, Righteous Fury and Blessing of Might always land on you. Holy Light, Purify, Blessing of Protection and Lay on Hands land on your friendly target, or on you with no friendly target if the game's auto self-cast is on. Judgement and Hammer of Justice need a hostile target. The Seal icon casts the seal it shows. Hovering an icon shows the spell's tooltip.
+38. **(combat) Click-to-cast in combat.** Repeat step 37 on a dummy or a mob.
+    *Expected:* the same. Afterwards, right-drag the camera, left-click a mob and the ground, and click-heal on HealKit's frames.
+    *Expected:* all as before. Only a left click right on an icon casts.
+39. **Cooldown sweep.** Cast Judgement, then Hammer of Justice.
+    *Expected:* a dark sweep with the game's own countdown numbers runs on each until it is ready. The global cooldown alone shows nothing.
+40. **Buff timers and the missing state.** Cast a seal, Righteous Fury and Blessing of Might. Have Devotion Aura up.
+    *Expected:* the Seal shows its time left as `30`, `29`, … and turns red in its last 10 s. Blessing of Might shows `5:00` counting down (or `60m` on Forever's long Blessings) and turns red in its last 60 s. Righteous Fury shows its time. Devotion Aura is lit with no number. Right-click Blessing of Might off: its icon goes grey and dim. Let the seal run out: the Seal icon goes grey.
+41. **Zoom, outdoors.** Outdoors, zoom fully out, then fully in with the mouse wheel.
+    *Expected:* fully out, the HUD hugs your character as before. Zooming in, the icons spread out and grow, so they stay around your character and don't cover it. They never sit up by your name.
+42. **Zoom, indoors.** Walk into a building or cave and zoom in and out.
+    *Expected:* the icons spread out as in step 41, even where the walls push the camera in.
+43. Type `/lw zoom off`, then `/lw zoom`, then `/lw zoom on`.
+    *Expected:* off puts the icons back in the exact fixed layout at any zoom, and the reply says off. `/lw zoom` says the state and the source (`GetCameraZoom` or `indoors`). On brings the zoom back.
+44. Type `/lw zoom off` and `/reload`.
+    *Expected:* zoom is still off after the reload. Type `/lw zoom on` afterwards.
+45. **(combat) Zoom and move in combat.** In a fight, zoom in and out, then type `/lw move 0 -150`.
+    *Expected:* the icons hold still for the whole fight. The move reply ends with "Applies when combat ends." When the fight ends, the icons move once to the new zoom and spot. Type `/lw move 0 -100` to put them back.
+46. **(combat) The seal swap.** Cast Seal of Righteousness, then Seal of the Crusader, first out of combat and then in a fight.
+    *Expected:* the Seal icon follows each cast, with the new seal's picture and a fresh timer. (In a fight, clicking the Seal icon casts the seal it showed when the fight began; see 14b for swaps from your action bar.)
+47. **Report.** Type `/lw report`, press **Copy**, Ctrl+C and paste.
+    *Expected:* a section **Zoom and click-to-cast** with:
+    - `Zoom: on, source GetCameraZoom, camera <n> yd, used <n> yd, spread <x>, scale <y>`;
+    - four `Zoom probe …` lines (present or absent, type, sample);
+    - `Click-to-cast: on`;
+    - a `Button <icon>: type spell, spell <name>, unit player|target, mouse on, waits for end of combat no` line per icon;
+    - `Combat queue: 0 pending (none)`.
+
+    The whole report pastes.
 
 ## 6. Another class
 
