@@ -348,7 +348,7 @@ function COMMANDS.layout(rest)
   settings.layout = word
   Core.ChooseLayout()
   Core.Redraw()
-  reply(string.format(Text.LAYOUT_SET, word, layout.name), not ns.Lockdown.InCombat())
+  reply(string.format(Text.LAYOUT_SET, word, layout.name), #ns.Lockdown.Pending() == 0)
 end
 
 -- /lw zoom on|off: the HUD follows the camera distance, or keeps the fixed layout. No word: the state.

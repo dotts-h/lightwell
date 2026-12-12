@@ -45,7 +45,30 @@ Lint.INTERACTIVE = {
 
 -- Round 3 (Horia, 12 Dec 2026: click-to-cast icons): input is allowed inside these named functions of this one
 -- file and nowhere else. The same line in another function, or in another file, is still a finding.
-Lint.SECURE_FACTORY = { file = "Icons.lua", functions = { newButton = true, buttonMouse = true } }
+-- Exact lines, inside the first definition of the named function only (Fable R3 M2 W4).
+Lint.SECURE_FACTORY = {
+  file = "Icons.lua",
+  functions = {
+    newButton = {
+      ['local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")'] = true,
+      ['button:RegisterForClicks("AnyUp", "AnyDown")'] = true,
+      ['button:SetScript("OnEnter", showTip)'] = true,
+      ['button:SetScript("OnLeave", hideTip)'] = true,
+    },
+    buttonMouse = {
+      ["button:EnableMouse(on)"] = true,
+    },
+  },
+}
+
+-- The name of the local function a line opens, and whether a line closes one (a column-0 end).
+function Lint.Opens(raw)
+  return raw:match("^local function ([%w_]+)%(")
+end
+
+function Lint.Closes(raw)
+  return raw:match("^end%s*$") ~= nil or raw:match("^end%s*%-%-") ~= nil
+end
 
 -- Round 3: the zoom poll's read-only camera lines, exact, in one file. No camera call is made or hooked.
 Lint.ZOOM_SITE = {
@@ -118,18 +141,23 @@ function Lint.Scan(file, source)
   local number = 0
   local factory = Lint.SECURE_FACTORY.file == file and Lint.SECURE_FACTORY.functions or {}
   local zoomLines = Lint.ZOOM_SITE.file == file and Lint.ZOOM_SITE.lines or {}
-  local inside
+  local inside, opened = nil, {}
   for line in (source .. "\n"):gmatch("([^\n]*)\n") do
     number = number + 1
     local raw = line:gsub("\r$", "")
-    inside = raw:match("^local function ([%w_]+)%(") or inside
+    local opens = Lint.Opens(raw)
+    if opens ~= nil then
+      inside = not opened[opens] and factory[opens] or nil
+      opened[opens] = true
+    end
     local text = code(raw)
     local name = not zoomLines[text] and hit(text, WORLD) or nil
     local allowed = Lint.INTERACTIVE[file]
-    if name == nil and allowed ~= true and not (type(allowed) == "table" and allowed[text]) and not factory[inside] then
+    if name == nil and allowed ~= true and not (type(allowed) == "table" and allowed[text])
+      and not (inside ~= nil and inside[text]) then
       name = hit(text, INPUT) or frameKind(text)
     end
-    if raw == "end" then
+    if Lint.Closes(raw) then
       inside = nil
     end
     if name ~= nil then

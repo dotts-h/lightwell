@@ -123,6 +123,15 @@ describe("the HUD and the camera zoom", function()
     assert.are.equal(ran + 1, ns().Lockdown.ran.layout)
   end)
 
+  it("settles on exactly the fixed layout when the camera eases to rest just past FAR", function()
+    Harness.Login()
+    local fixed = holderPoint("judgement")
+    zoomTo(14.96)
+    zoomTo(15)
+    assert.are.same({ 1, 1 }, { ns().Zoom.Current().spread, ns().Zoom.Current().scale })
+    assert.are.same(fixed, holderPoint("judgement"))
+  end)
+
   it("falls back to the fixed layout without errors when the client has no zoom", function()
     Harness.Login(function(world)
       world.zoom = "missing"
@@ -162,7 +171,8 @@ describe("click-to-cast icons", function()
       assert.are.same({ useOnKeyDown = false, type1 = "spell", spell1 = name }, attributes(key), key)
     end
     assert.are.same({ "AnyUp", "AnyDown" }, widget("judgement").holder.clicks)
-    assert.are.same({ "RightButton" }, widget("judgement").holder.passThrough, "right-drag turns the camera")
+    assert.are.same({ "RightButton", "MiddleButton", "Button4", "Button5" }, widget("judgement").holder.passThrough,
+      "right-drag turns the camera, and side buttons reach their bindings")
     assert.is_true(widget("judgement").holder.mouse)
     assert.is_false(widget("judgement").frame.mouse, "the drawing never takes the mouse")
   end)
@@ -186,10 +196,14 @@ describe("click-to-cast icons", function()
     enterCombat()
     Harness.Fire("SPELLS_CHANGED")
     Harness.Flush()
-    assert.is_nil(widget("holyShield"), "no secure button is made in combat")
+    assert.are_not.equal("SecureActionButtonTemplate", widget("holyShield").holder.template,
+      "no secure button is made in combat: the icon shows, display only")
+    assert.is_true(widget("holyShield").holder.shown)
     assert.are.same({}, Harness.World().blocked)
     leaveCombat()
+    assert.are.equal("SecureActionButtonTemplate", widget("holyShield").holder.template)
     assert.are.equal("Holy Shield", attributes("holyShield").spell1)
+    assert.are.equal(widget("holyShield").holder, widget("holyShield").frame.parent, "the drawing moved onto the button")
   end)
 
   it("re-resolves the spell on SPELLS_CHANGED: a new rank still casts by the name", function()
@@ -300,14 +314,32 @@ describe("combat lockdown", function()
     assert.is_false(holder.shown)
   end)
 
-  it("makes no secure button when the addon loads in combat, and builds them when combat ends", function()
+  it("draws display-only icons when the addon loads in combat, and makes their buttons when combat ends", function()
     Harness.Login(function(world)
       world.combat = true
     end)
-    assert.is_nil(widget("judgement"))
+    assert.are_not.equal("SecureActionButtonTemplate", widget("judgement").holder.template)
+    assert.is_true(widget("judgement").holder.shown, "the HUD shows for the whole fight")
+    assert.is_false(widget("judgement").holder.mouse)
     assert.are.same({}, Harness.World().blocked)
     leaveCombat()
+    assert.are.equal("SecureActionButtonTemplate", widget("judgement").holder.template)
     assert.is_true(widget("judgement").holder.shown)
+    assert.are.equal("Judgement", widget("judgement").holder.attributes.spell1)
+  end)
+
+  it("keeps the plain trackers still in combat too, so none drifts over a frozen button", function()
+    Harness.Holy(function(world)
+      world.trees = { 31, 5, 15 }
+    end)
+    enterCombat()
+    Harness.Advance(1.1)
+    assert.is_true(ns().Icons.shown.mana)
+    local mana = { widget("mana").holder.scale, widget("mana").holder.points[1][4], widget("mana").holder.points[1][5] }
+    zoomTo(2)
+    Harness.Advance(0.5)
+    assert.are.same(mana, { widget("mana").holder.scale, widget("mana").holder.points[1][4], widget("mana").holder.points[1][5] })
+    leaveCombat()
   end)
 
   it("keeps painting cooldowns, buff timers and states in combat", function()
@@ -413,6 +445,29 @@ describe("the mouse lint allow-list", function()
     local twice = FACTORY .. '\nlocal function newButton(parent, key)\n  local button = CreateFrame("Button", nil, parent, '
       .. '"SecureActionButtonTemplate")\nend'
     assert.are.equal(1, #Api.Scan("Icons.lua", twice), "one secure button site only")
+  end)
+
+  it("allows only the factory's exact lines, in its first definition", function()
+    local function lines(list)
+      return table.concat(list, "\n")
+    end
+    local wheel = lines({ "local function newButton(parent, key)", "  button:EnableMouseWheel(true)", "end" })
+    assert.are.equal(1, #Mouse.Scan("Icons.lua", wheel), "a wheel inside the factory is still a finding")
+    local again = lines({ FACTORY, "local function buttonMouse(button, on)", "  button:EnableMouse(true)", "end" })
+    assert.are.equal(1, #Mouse.Scan("Icons.lua", again), "a second definition is not exempt")
+    local leak = lines({ "local function newButton(parent, key)", "  return button", "end -- done",
+      "  f:EnableMouse(true)" })
+    assert.are.equal(1, #Mouse.Scan("Icons.lua", leak), "an end with a comment still closes the factory")
+  end)
+
+  it("allows SetAttribute only on the one apply line and bans macro attributes", function()
+    local apply = table.concat({ "local function apply(widget, want)", "  holder:SetAttribute(pair[1], pair[2])", "end" }, "\n")
+    assert.are.same({}, Api.Scan("Icons.lua", apply))
+    assert.are.equal(1, #Api.Scan("Icons.lua",
+      table.concat({ "local function draw()", '  holder:SetAttribute("type1", "spell")', "end" }, "\n")))
+    assert.are.equal(1, #Api.Scan("Core.lua", apply))
+    assert.are.equal(1, #Api.Scan("Icons.lua", 'local t = { "type1", "macro" }'))
+    assert.are.equal(1, #Api.Scan("Icons.lua", 'local t = { "macrotext1", "/cast X" }'))
   end)
 
   it("allows the zoom poll's read lines and still bans camera calls and hooks", function()

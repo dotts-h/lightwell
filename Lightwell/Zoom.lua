@@ -95,11 +95,12 @@ function Zoom.Update()
     zoom, source, raw = Zoom.Read()
   end
   state.source, state.raw = source, raw
-  if zoom ~= nil and state.zoom ~= nil and math.abs(zoom - state.zoom) < Zoom.STEP then
+  local spread, scale = Zoom.Factors(zoom)
+  local clamped = (spread == 1 and scale == 1) or (spread == Zoom.SPREAD_NEAR and scale == Zoom.SCALE_NEAR)
+  if zoom ~= nil and state.zoom ~= nil and math.abs(zoom - state.zoom) < Zoom.STEP and not clamped then
     return false
   end
   state.zoom = zoom
-  local spread, scale = Zoom.Factors(zoom)
   if spread == state.spread and scale == state.scale then
     return false
   end

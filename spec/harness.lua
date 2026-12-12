@@ -254,6 +254,16 @@ Methods.Region = {
   GetParent = function(self)
     return self.parent
   end,
+  SetParent = function(self, parent)
+    for index, child in ipairs(self.parent and self.parent.children or {}) do
+      if child == self then
+        table.remove(self.parent.children, index)
+        break
+      end
+    end
+    self.parent = parent
+    parent.children[#parent.children + 1] = self
+  end,
 }
 
 local function frameMethods(extra)

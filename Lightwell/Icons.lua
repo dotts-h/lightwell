@@ -190,22 +190,25 @@ end
 -- A button's mouse on or off. On lets the right button pass through to the world, so a right-drag that starts
 -- on an icon still turns the camera (HealKit Bindings.lua:190); a client that refuses that gets the mouse off.
 local function buttonMouse(button, on)
-  if on and not pcall(button.SetPassThroughButtons, button, "RightButton") then
+  if on and not pcall(button.SetPassThroughButtons, button, "RightButton", "MiddleButton", "Button4", "Button5") then
     on, button.passFailed = false, true
   end
   button:EnableMouse(on)
   button.mouseOn = on
 end
 
+-- An icon built in combat (a load or a new spell mid-fight) gets a plain, display-only holder; upgrade swaps in
+-- its button once combat ends (Fable R3 M2 W1).
 local function build(key)
   local kit = Icons.KIT
-  local secure = Icons.Clickable(key)
+  local secure = Icons.Clickable(key) and not Lockdown.InCombat()
   local holder = secure and newButton(root, key) or CreateFrame("Frame", nil, root)
   holder:SetSize(kit.size, kit.size)
   holder:Hide()
   local frame = CreateFrame("Frame", nil, holder)
   frame:SetAllPoints(holder)
-  local widget = { key = key, frame = frame, holder = holder, secure = secure }
+  local widget = { key = key, frame = frame, holder = holder, secure = secure,
+    displayOnly = Icons.Clickable(key) and not secure or nil }
   cover(frame, "BACKGROUND", kit.slot)
   cover(frame, "BACKGROUND", kit.slotArt)
   widget.icon = frame:CreateTexture(nil, "BORDER")
@@ -413,21 +416,32 @@ end
 
 -- A buff's own countdown text and whether it is in its last seconds, or nil when the sweep is not a buff's.
 local function clock(widget, patch)
-  if widget.sweep ~= "aura" then
+  if widget.sweep ~= "aura" or patch.auraAt == nil then
     return nil
   end
   local left = patch.auraAt[1] + patch.auraAt[2] - GetTime()
   return Text.Clock(left), left <= Icons.WarnAt(patch.auraAt[2])
 end
 
+-- Out of combat, a display-only icon gets its button: the drawing moves onto it and the plain holder goes.
+local function upgrade(widget)
+  local button = newButton(root, widget.key)
+  button:SetSize(Icons.KIT.size, Icons.KIT.size)
+  button:Hide()
+  widget.frame:SetParent(button)
+  widget.frame:SetAllPoints(button)
+  widget.holder:Hide()
+  widget.holder, widget.secure, widget.applied, widget.displayOnly = button, true, nil, nil
+end
+
 local function paint(key, snapshot, patch)
-  local widget = widgets[key]
-  if widget == nil then
-    if Icons.Clickable(key) and Lockdown.InCombat() then
-      Lockdown.Run("build", Icons.Redraw)
-      return nil
+  local widget = widgets[key] or build(key)
+  if widget.displayOnly then
+    if Lockdown.InCombat() then
+      Lockdown.Run("layout", Icons.Redraw)
+    else
+      upgrade(widget)
     end
-    widget = build(key)
   end
   if widget.unsafe then
     return nil
@@ -525,13 +539,24 @@ local function apply(widget, want)
   widget.applied = want
 end
 
--- Gives a holder its secure state now, or, for a button in combat, marks it pending and queues one layout.
+-- Whether a change must wait for the end of combat: any change to a button, and a move or rescale of a shown
+-- plain icon, so trackers never drift over the frozen buttons (Fable R3 M2 B1). A plain icon may still
+-- appear or go in combat.
+local function waits(widget, want)
+  if widget.secure then
+    return true
+  end
+  local applied = widget.applied
+  return applied ~= nil and applied.shown and want.shown
+end
+
+-- Gives a holder its secure state now, or, in combat, marks it pending and queues one layout.
 local function settle(widget, want)
   if same(widget.applied, want) then
     widget.pending = nil
     return
   end
-  if widget.secure and Lockdown.InCombat() then
+  if waits(widget, want) and Lockdown.InCombat() then
     widget.pending = true
     Lockdown.Run("layout", Icons.Redraw)
     return
@@ -649,7 +674,7 @@ function Icons.Build(saved)
   root:SetFrameStrata("MEDIUM")
   local checked, taken = mouseOff(root)
   mouse.checked, mouse.taken = mouse.checked + checked, mouse.taken + taken
-  Icons.Place(saved.icons)
+  root:SetPoint("CENTER", UIParent, "CENTER", saved.icons.x, saved.icons.y)
   Icons.root = root
 end
 

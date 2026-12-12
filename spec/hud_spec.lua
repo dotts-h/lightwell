@@ -379,7 +379,8 @@ describe("click-through", function()
         local icon = frame.key ~= nil and Harness.ns.Icons.Widget(frame.key)
         if icon and icon.holder == frame and frame.template == "SecureActionButtonTemplate" then
           if frame.mouse then
-            assert.are.same({ "RightButton" }, frame.passThrough, "a click-to-cast icon lets the right button through")
+            assert.are.same({ "RightButton", "MiddleButton", "Button4", "Button5" }, frame.passThrough,
+              "a click-to-cast icon lets every button but the left through")
           end
         elseif not inWindow then
           assert.is_false(frame.mouse, "a HUD frame takes the mouse: " .. tostring(frame.kind))

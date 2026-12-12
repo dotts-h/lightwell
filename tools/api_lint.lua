@@ -33,6 +33,9 @@ Api.CHAT_SITE = { file = "Core.lua", text = "print(string.format(Text.LOADED, sh
 -- names (Lint.SECURE_FACTORY), once. The button only carries attributes; Blizzard's template casts on the
 -- player's own click. Any other use of a secure template is still a finding.
 Api.SECURE_SITE = { text = 'local button = CreateFrame("Button", nil, parent, "SecureActionButtonTemplate")', fn = "newButton" }
+-- The one line that writes a button's attributes (from Icons.Attributes: type spell, a spell name, a unit), and
+-- no macro or macrotext attribute anywhere (Fable R3 M2 W5).
+Api.ATTRIBUTE_SITE = { text = "holder:SetAttribute(pair[1], pair[2])", fn = "apply" }
 
 -- "x and false or y" and "x and nil or y" always yield y: Lua's and/or is not a ternary for a falsy middle.
 local FALSY_TERNARY = { "and%s+false%s+or", "and%s+nil%s+or" }
@@ -118,7 +121,7 @@ function Api.Scan(file, source)
   for line in (source .. "\n"):gmatch("([^\n]*)\n") do
     number = number + 1
     local raw = line:gsub("\r$", "")
-    inside = raw:match("^local function ([%w_]+)%(") or inside
+    inside = Mouse.Opens(raw) or inside
     local text = (raw:find("[[", 1, true) or raw:find("%[=+%[")) and raw or Mouse.Code(raw)
     local name = forbidden(text)
     local rule = "forbidden"
@@ -126,7 +129,14 @@ function Api.Scan(file, source)
       and inside == Api.SECURE_SITE.fn and text == Api.SECURE_SITE.text then
       name, secureUsed = nil, true
     end
-    if raw == "end" then
+    if name == nil and text:find("SetAttribute", 1, true) and not (file == Mouse.SECURE_FACTORY.file
+      and inside == Api.ATTRIBUTE_SITE.fn and text == Api.ATTRIBUTE_SITE.text) then
+      name = "SetAttribute"
+    end
+    if name == nil and (text:find('"macro', 1, true) or text:find("'macro", 1, true)) then
+      name = "macro attribute"
+    end
+    if Mouse.Closes(raw) then
       inside = nil
     end
     if name == nil and word(text, "print", true) then

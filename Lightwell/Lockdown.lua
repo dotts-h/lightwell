@@ -3,12 +3,14 @@ local Read = ns.Read
 
 -- The combat queue for everything secure (Moonwell's ns.Secure, Frames.lua:61-120): one job per name, the last
 -- write wins, run in ORDER when combat ends. Out of combat a job runs at once. Each job runs in its own pcall,
--- and its error goes to the report. The gate is InCombatLockdown() at call time; a secret, an error or no plain
--- answer counts as combat.
+-- and its error goes to the report. The gate is InCombatLockdown() at call time; a secret or an error counts
+-- as combat, a client without the function as no combat.
 local Lockdown = {}
 ns.Lockdown = Lockdown
 
-Lockdown.ORDER = { "build", "place", "layout" }
+Lockdown.ORDER = { "place", "layout" }
+-- How often a flush that still finds lockdown at PLAYER_REGEN_ENABLED tries again, half a second apart.
+Lockdown.RETRIES = 6
 local isJob = {}
 for _, name in ipairs(Lockdown.ORDER) do
   isJob[name] = true
@@ -28,9 +30,7 @@ end
 local function run(name, fn)
   local ok, err = pcall(fn)
   Lockdown.ran[name] = (Lockdown.ran[name] or 0) + 1
-  if not ok then
-    Lockdown.errors[name] = tostring(err)
-  end
+  Lockdown.errors[name] = not ok and tostring(err) or nil
 end
 
 -- Runs fn now out of combat and returns true; in combat keeps it for PLAYER_REGEN_ENABLED and returns false.
@@ -46,8 +46,14 @@ function Lockdown.Run(name, fn)
 end
 
 -- PLAYER_REGEN_ENABLED: every queued job, in order, once.
-function Lockdown.Flush()
+function Lockdown.Flush(tries)
   if Lockdown.InCombat() then
+    tries = (tries or 0) + 1
+    if tries <= Lockdown.RETRIES then
+      C_Timer.After(0.5, function()
+        Lockdown.Flush(tries)
+      end)
+    end
     return
   end
   for _, name in ipairs(Lockdown.ORDER) do
