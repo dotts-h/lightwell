@@ -46,7 +46,7 @@ function Text.Short(name, count)
 end
 
 Text.LOADED = "Lightwell ready: %d icons, %s spec. /lw report"
-Text.HELP = "/lw report | options | layout holy|prot|auto | text on|off | tank [name|clear] | move [text] <x> <y> | "
+Text.HELP = "/lw report | options | spec auto|prot|holy | text on|off | tank [name|clear] | move [text] <x> <y> | "
   .. "set illum|sanctified|fight|oathwarn|warnshort|warnlong <n> | sound on|off | zoom on|off | click on|off | reset"
 Text.SEP = " · "
 Text.OR = " or "
@@ -152,8 +152,6 @@ Text.TANK_USAGE = "/lw tank <name>, or target the tank and type /lw tank"
 Text.MOVE_USAGE = "/lw move <x> <y> moves the icons, /lw move text <x> <y> the text panel: offsets from the screen centre"
 Text.MOVED = "Moved to %d, %d"
 Text.RESET = "Settings reset"
-Text.LAYOUT_USAGE = "/lw layout holy, prot or auto"
-Text.LAYOUT_SET = "Layout %s: showing %s"
 Text.TEXT_ON = "Text panel on"
 Text.TEXT_OFF = "Text panel off"
 Text.BUFFS = "Buff icons (seal, aura, Righteous Fury)"
@@ -167,23 +165,12 @@ Text.LAYOUT_RULES = {
 }
 Text.LAYOUT_POINTS = "Talent points read: Holy %d, Protection %d, Retribution %d"
 Text.LAYOUT_NO_POINTS = "Talent points: unreadable (%s)"
-Text.H_ICONS = "== Icons (%s layout) =="
-Text.ICON_SHOWN = "%s: shown, id %s%s"
-Text.ICON_HIDDEN = "%s: hidden, %s"
 Text.ICON_SWEEP = " sweep %s"
 Text.ICON_RANGE_STATE = " range %s"
 Text.ICON_USABLE_STATE = " usable %s"
-Text.HIDDEN_WHY = {
-  unlearned = "not learned",
-  secret = "the client keeps whether it is learned secret",
-  replaced = "replaced by a learned upgrade",
-  inactive = "shown only while active",
-  idle = "nothing to track now",
-  mouse = "a frame took the mouse, so it stays hidden",
-  broken = "a client call failed (see below)",
-}
+Text.TRACKER_IDLE = "nothing to track now"
 Text.ICON_TRACKER = "%s: %s"
-Text.TRACKER_NAMES = { mana = "Mana tracker", consumables = "Consumables tracker", seal = "Seal" }
+Text.TRACKER_NAMES = { mana = "Mana tracker", consumables = "Consumables tracker" }
 Text.MANA_SHORT = "%d%%"
 Text.SEAL_FEATURE = "Seal icon"
 Text.SEAL_STATES = { on = "on", none = "none", unknown = "unknown (the client hid your buffs)" }
@@ -257,7 +244,6 @@ Text.WHY = {
 }
 Text.SPEC_USAGE = "/lw spec auto, prot or holy"
 Text.SPEC_SET = "Spec %s: using %s"
-Text.LABEL_GROUP_HIDDEN = "Label %s not drawn: no room"
 Text.SHOWN = "shown"
 Text.IN_PROFILE = "%s (%s profile)"
 Text.NOT_IN_COMBAT = "Not in combat"

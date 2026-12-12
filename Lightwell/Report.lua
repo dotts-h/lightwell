@@ -120,7 +120,7 @@ local function layoutLines(add, snapshot)
   end
   for key in pairs(Layout.TRACKERS) do
     local shown = Icons.shown ~= nil and Icons.shown[key]
-    add(string.format(Text.ICON_TRACKER, Text.TRACKER_NAMES[key], shown and Text.SHOWN or Text.HIDDEN_WHY.idle))
+    add(string.format(Text.ICON_TRACKER, Text.TRACKER_NAMES[key], shown and Text.SHOWN or Text.TRACKER_IDLE))
   end
   local waits = Layout.Waits()
   add(string.format(Text.WAITS_LINE_REPORT, #waits > 0 and table.concat(waits, ", ") or Text.NONE))
