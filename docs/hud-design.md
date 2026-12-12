@@ -4,7 +4,46 @@ Lightwell v1 drew one tooltip-style text box. In game at level 13 that read as "
 
 Nothing changes in what Lightwell is allowed to do. It only displays. No icon takes a click, nothing casts or targets, and every HUD frame stays click-through.
 
-## Data shape
+## Round 4: groups filled from the spellbook (current)
+
+Round 4 replaces the two hand-written layouts below with four groups that fill themselves from the spellbook. The full design, with its evidence and review history, is [DESIGN-R4.md](DESIGN-R4.md). This section says what the build added, module by module, and every place it departs from the design.
+
+### Modules
+
+| File | Job |
+| --- | --- |
+| `Families.lua` | One row per spell family: every rank ID (lowest first), the group (`auras`, `buffs`, `heals`, `utilities`, `none`), the Utilities strip, the slot `order`, the Buffs `shelf`, `self`, `aim`, `replaces`, `variantOf`, `forbearance`, `flag`. Load-time asserts check the rules; `spec/families_spec.lua` checks every rank list against `tools/ranks.txt`, which `tools/ranks.py` generates from the saved Wowhead Forever pages. |
+| `Book.lua` | The spellbook walk over `C_SpellBook` skill lines: passives, future spells, flyouts and low ranks skipped, the highest rank kept per family, unlisted IDs matched by name, unsorted spells deduplicated by name. Every call in pcall; a missing or throwing call makes the walk "unreadable". |
+| `Spells.lua` | Known = the walk OR the per-family check (name lookup, every rank ID, then `FindSpellBookSlotForSpell(id, false, false, false)`). The walk's ID wins; a 0-item or unreadable walk removes nothing earlier walks found. |
+| `Profile.lua` | `LightwellDB` schema 3: a shared profile, optional per-spec profiles, migration from schema 2, every value clamped on load and on write. |
+| `Groups.lua` | The planner: a pure function from the families to draw and the inputs (spread, zoom scale, icon size, gap, zone size, placement, offset, screen) to every slot, label, `+N` marker, tracker and the drag handle's box. Then the fit (spread, gap, zoom scale, icon size, zone size, each scanned down on its step grid) and the invariant check. |
+| `Layout.lua` | The spec choice, the members of each group (hidden and replaced families left out, unsorted spells at the end of their strip), the cached live plan, and the applied record: the freeze every in-combat draw reads, with an overlay for spells that arrive mid-fight. |
+| `Fade.lua` | `Fade.Target`, the one pure function for every faded alpha, and a plain OnUpdate driver that eases and stops when settled. |
+| `Panel.lua`, `Unlock.lua` | The `/lw` settings window and the unlocked HUD's drag handle and outlines. Every control that takes the mouse is made in `Window.lua`. |
+
+### What changed in the painter
+
+`Icons.lua` keeps its round 3 per-icon behaviour: the secure button factory, the attributes (now from the family's `self` field, so each seal casts itself), cooldown sweeps, buff timers, range and mana tints, the proc glow and the display-only path. Two things changed. Positions come from the plan as final offsets from F, so the painter no longer reads the zoom itself. And the painter only sets each icon's state alpha; the fade owns the drawn alpha.
+
+### Decisions taken during the build
+
+- **Labels** are centred over their group and then clamped so their inner edge never passes the group's inner icon edge. A label that would still cross the zone, a slot or another label is not drawn, and the report says so. The Strike label sits left of the whole reserved line.
+- **Under groups ignore shelves.** Shelves only break flank columns.
+- **The mana tracker** shows for the Holy spec only, as it did in the Holy layout. The consumables tracker is not spec-gated.
+- **The fit also tests labels and markers** against the safe box, not only slots. Every fit stage scans on its step grid (0.01, or 4 u for the gap), so the report names round values (`Fit: spread 2.11 does not fit, used 1.44`).
+- **Out-of-range numbers are clamped** (as the round 3 steppers did); a missing value or a wrong type takes the default.
+- **Every flush ends with one layout job**, so a fight that starts right after another always has a fresh record.
+- **A new icon, or one whose state changes, snaps to its alpha**; only the HUD factor eases. So a button leaving the layout in combat never looks live.
+
+### Departures from the design
+
+- **Buttons in the settings window** are Lightwell's own (`Window.Button`), lit by text colour, not `UIPanelButtonTemplate` with `LockHighlight`. The tabs, sliders, check boxes, scroll lists and the window itself use the native templates the design names when the client has them, with the fallbacks it names otherwise.
+- **The window has no portrait art.** The kit lint bans texture paths, and no Blizzard file ID was verified.
+- **The zone outline is solid**, not dashed.
+- **X and Y on the Layout page** are shown as text with 10 u nudges. Exact numbers go through `/lw move`. An edit box would take the keyboard.
+- **The clock mark** is the text `(after combat)` with the tooltip `Applies when combat ends`.
+
+## Data shape (round 2, superseded by round 4)
 
 Two tables and one record decide everything. They live in `Layout.lua` and are pure data plus pure functions, so the specs read them directly.
 
@@ -44,7 +83,7 @@ Merge rule, in feature registry order: `glow` and `missing` are OR'd. The other 
 
 The painter adds its own base state per spell icon, read every paint, always for the highest known rank's spell ID: the cooldown (the client's duration object, GCD skipped), the range answer and the usable answer. The client cooldown owns the sweep. A feature's `cooldownAt` is used only when the client gives no readable cooldown. Aura time goes to text, never to the sweep.
 
-## Layouts
+## Layouts (round 2, superseded by round 4)
 
 `F` is the feet point: `UIParent` CENTER plus the saved offset (default 0, -100), the anchor method Moonwell's `Feet.lua` uses. The character stands at screen centre, so every group hangs off `F`.
 
@@ -72,7 +111,7 @@ The saved offset moves F (`/lw move <x> <y>`, default 0, -100). The v1 text pane
 - **right, column 1 (who):** Oath of Light, Light's Vigil.
 - **right, column 2 (defence and resources):** Divine Shield, Divine Protection, Blessing of Protection, Hammer of Justice, mana tracker, consumables tracker.
 
-### Which layout
+### Which layout (now the spec choice: `/lw spec`)
 
 `Layout.Choose(snapshot, settings, trees)` returns the layout, the rule number and the reason, and the report prints all three with the raw points.
 
