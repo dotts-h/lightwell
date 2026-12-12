@@ -264,7 +264,7 @@ describe("options", function()
     redraw()
     assert.is_not_nil(Harness.HudRow("Oath missing"))
     Harness.Slash("/lw options")
-    for _, control in ipairs(LightwellOptions.controls) do
+    for _, control in ipairs(Harness.ns.Panel.controls) do
       if control.label ~= nil and control.label.text == "Oath of Light" then
         control:SetChecked(false)
         control.scripts.OnClick(control)
@@ -280,7 +280,7 @@ describe("options", function()
     Harness.Holy()
     Harness.Slash("/lw options")
     local stepper
-    for _, control in ipairs(LightwellOptions.controls) do
+    for _, control in ipairs(Harness.ns.Panel.controls) do
       if control.label ~= nil and control.label.text == "Illumination refund if unreadable: 50%" then
         stepper = control
       end

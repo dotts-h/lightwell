@@ -276,6 +276,12 @@ Methods.Region = {
     end
     return true
   end,
+  GetCenter = function(self)
+    if self.center == nil then
+      return nil
+    end
+    return self.center[1], self.center[2]
+  end,
   SetAlpha = function(self, alpha)
     if self.protected or self.name == "LightwellIcons" then
       error("harness: the fade touched a button or the root", 2)
@@ -636,6 +642,7 @@ local function install()
   local G = _G
   G.UIParent = nil
   G.UIParent = new("Frame", "UIParent", nil)
+  G.UIParent.width, G.UIParent.height = 1365, 768
   G.CreateFrame = function(kind, name, parent, template)
     if not Methods[kind] or kind == "Region" or kind == "Texture" or kind == "FontString" then
       error("harness: CreateFrame cannot make " .. tostring(kind), 2)
@@ -648,6 +655,9 @@ local function install()
       error("harness: unknown template " .. template, 2)
     end
     local widget = new(kind, name, parent, template)
+    if W.nativeTemplates then
+      Harness.Native(widget, template)
+    end
     if template == "UICheckButtonTemplate" then
       widget.mouse = true
     end
@@ -1107,6 +1117,38 @@ local function install()
       frame.layout = layout
     end,
   }
+  -- The game's Settings calls (Moonwell, Huntledge, Shapeledge call them on this client), only when a spec asks.
+  if W.settingsApi then
+    G.Settings = {
+      RegisterCanvasLayoutCategory = function(canvas, name)
+        W.category = { canvas = canvas, name = name }
+        return W.category
+      end,
+      RegisterAddOnCategory = function(category)
+        if W.settingsApi == "refuse" then
+          error("harness: category refused")
+        end
+        W.registered = category
+      end,
+    }
+  else
+    G.Settings = nil
+  end
+  if W.nativeTemplates then
+    G.MinimalSliderWithSteppersMixin = { Event = { OnValueChanged = "OnValueChanged" }, Label = { Right = "Right" } }
+    G.PanelTemplates_TabResize = function(tab, padding)
+      tab.resized = padding
+    end
+    G.PanelTemplates_SelectTab = function(tab)
+      tab.selected = true
+    end
+    G.PanelTemplates_DeselectTab = function(tab)
+      tab.selected = false
+    end
+  else
+    G.MinimalSliderWithSteppersMixin, G.PanelTemplates_TabResize = nil, nil
+    G.PanelTemplates_SelectTab, G.PanelTemplates_DeselectTab = nil, nil
+  end
   G.PlaySound = function(id)
     W.sounds[#W.sounds + 1] = id
   end
@@ -1118,6 +1160,39 @@ local function install()
   for _, name in ipairs({ "LightwellDB", "LightwellHud", "LightwellReportWindow", "LightwellOptions", "LightwellIcons", "LightwellSettings",
     "SLASH_LIGHTWELL1", "SLASH_LIGHTWELL2" }) do
     G[name] = nil
+  end
+end
+
+-- The client's own templates, as HealKit and Huntledge use them on Forever, with only the parts Lightwell calls.
+-- A spec sets world.nativeTemplates to take these paths instead of Lightwell's fallbacks.
+function Harness.Native(widget, template)
+  local function method(name, fn)
+    rawset(widget, name, fn)
+  end
+  if template == "ButtonFrameTemplate" then
+    method("SetTitle", function(self, text)
+      self.title = text
+    end)
+    method("SetToplevel", function(self, on)
+      self.toplevel = on
+    end)
+    method("Raise", function(self)
+      self.raised = (self.raised or 0) + 1
+    end)
+  elseif template == "MinimalSliderWithSteppersTemplate" then
+    method("Init", function(self, value, min, max, steps)
+      self.value, self.min, self.max, self.steps = value, min, max, steps
+    end)
+    method("RegisterCallback", function(self, event, fn)
+      self.callback = { event = event, fn = fn }
+    end)
+    method("SetValue", function(self, value)
+      self.value = value
+    end)
+  elseif template == "PanelTopTabButtonTemplate" then
+    method("SetText", function(self, text)
+      self.text = text
+    end)
   end
 end
 

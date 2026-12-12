@@ -292,6 +292,11 @@ function Report.Lines()
     end
   end
 
+  add(Text.H_SETTINGS)
+  for _, line in ipairs(ns.Panel.Lines()) do
+    add(line)
+  end
+
   add(Text.H_SECURE)
   for _, line in ipairs(ns.Zoom.Lines()) do
     add(line)

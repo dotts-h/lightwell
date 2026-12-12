@@ -25,7 +25,8 @@ Features.lua
 Hud.lua
 Icons.lua
 Window.lua
-Options.lua
+Unlock.lua
+Panel.lua
 Report.lua
 Buffs.lua
 Seal.lua

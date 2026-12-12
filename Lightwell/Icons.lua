@@ -723,6 +723,7 @@ local function draw()
   track()
   drawExtras(view)
   ns.Fade.Update(last.context.profile.fade, GetTime())
+  ns.Unlock.Refresh()
   if not view.frozen then
     Layout.Save(view, GetTime())
   end

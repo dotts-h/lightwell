@@ -3,7 +3,7 @@ local Mouse = require("tools.mouse_lint")
 local Api = require("tools.api_lint")
 local Kit = require("tools.kit_lint")
 
-local WINDOWS = { LightwellReportWindow = true, LightwellOptions = true }
+local WINDOWS = { LightwellReportWindow = true, LightwellSettings = true }
 
 -- The window a frame sits in, or nil for a display frame.
 local function windowOf(frame)
@@ -70,7 +70,7 @@ describe("mouse and input", function()
   it("takes no input once the windows close", function()
     busySession()
     LightwellReportWindow.close.scripts.OnMouseUp(LightwellReportWindow.close, "LeftButton")
-    LightwellOptions.close.scripts.OnMouseUp(LightwellOptions.close, "LeftButton")
+    LightwellSettings.close.scripts.OnMouseUp(LightwellSettings.close, "LeftButton")
     for _, frame in ipairs(Harness.Frames()) do
       if (frame.mouse or frame.wheel) and not iconButton(frame) then
         assert.is_false(frame:IsVisible(), "a closed window's controls are hidden")
@@ -81,24 +81,24 @@ describe("mouse and input", function()
   it("closes both windows with Escape", function()
     busySession()
     assert.is_true(UISpecialFrames[1] == "LightwellReportWindow" or UISpecialFrames[2] == "LightwellReportWindow")
-    assert.is_true(UISpecialFrames[1] == "LightwellOptions" or UISpecialFrames[2] == "LightwellOptions")
+    assert.is_true(UISpecialFrames[1] == "LightwellSettings" or UISpecialFrames[2] == "LightwellSettings")
   end)
 
-  it("opens a window only for report and options", function()
+  it("opens a window only for /lw, /lw options and /lw report", function()
     Harness.Holy()
     for _, line in ipairs({ "/lw tank Bob", "/lw move 10 20", "/lw set fight 9", "/lw sound on", "/lw reset", "/lw what" }) do
       Harness.Slash(line)
     end
     assert.is_nil(rawget(_G, "LightwellReportWindow"))
-    assert.is_nil(rawget(_G, "LightwellOptions"))
-    assert.is_not_nil(Harness.HudRow("/lw report"), "an unknown command answers on the HUD")
+    assert.is_nil(rawget(_G, "LightwellSettings"))
+    assert.is_not_nil(Harness.HudRow("/lw | report"), "an unknown command answers on the HUD")
   end)
 end)
 
 describe("report window", function()
   it("holds the self-check, selectable and copyable", function()
     Harness.Login()
-    Harness.Slash("/lw")
+    Harness.Slash("/lw report")
     local text = LightwellReportWindow.edit:GetText()
     for _, heading in ipairs({ "== Features ==", "== Spells and talents ==", "== HealKit ==", "== Runtime values ==",
       "== Reads this session ==" }) do
@@ -152,7 +152,18 @@ describe("lints", function()
     assert.are.equal(0, #Mouse.Scan("Hud.lua", 'CreateFrame("Cooldown", nil, line)'))
     assert.are.equal(0, #Mouse.Scan("Window.lua", "frame:EnableMouse(true)"))
     assert.are.equal(1, #Mouse.Scan("Window.lua", "SetCVar('autoInteract', 1)"), "camera and CVars are banned everywhere")
-    assert.are.equal(1, #Mouse.Scan("Options.lua", "hooksecurefunc('CameraOrSelectOrMoveStart', f)"))
+    assert.are.equal(1, #Mouse.Scan("Panel.lua", "hooksecurefunc('CameraOrSelectOrMoveStart', f)"))
+  end)
+
+  it("allows the drag handle's exact lines in Unlock.lua only, and nothing else there", function()
+    assert.are.equal(0, #Mouse.Scan("Unlock.lua", "handle:EnableMouse(true)"))
+    assert.are.equal(0, #Mouse.Scan("Unlock.lua", 'handle:RegisterForDrag("LeftButton")'))
+    assert.are.equal(1, #Mouse.Scan("Panel.lua", "handle:EnableMouse(true)"), "the same line in another file")
+    assert.are.equal(1, #Mouse.Scan("Icons.lua", 'handle:RegisterForDrag("LeftButton")'))
+    assert.are.equal(1, #Mouse.Scan("Unlock.lua", "overlay:EnableMouse(true)"), "another frame in Unlock.lua")
+    assert.are.equal(1, #Mouse.Scan("Unlock.lua", 'CreateFrame("Button", nil, UIParent)'))
+    assert.are.equal(1, #Mouse.Scan("Panel.lua", 'CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")'),
+      "the settings pages take no input of their own: Window.lua makes every control")
   end)
 
   it("the API lint flags automation, the combat log, chat and secrets into saved variables", function()

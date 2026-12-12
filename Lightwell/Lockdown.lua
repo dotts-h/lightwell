@@ -59,6 +59,13 @@ function Lockdown.OnFlush(fn)
   beforeJobs[#beforeJobs + 1] = fn
 end
 
+local afterJobs = {}
+
+-- fn runs after the queued jobs of every Flush that finds lockdown off (the settings window comes back there).
+function Lockdown.AfterFlush(fn)
+  afterJobs[#afterJobs + 1] = fn
+end
+
 -- PLAYER_REGEN_ENABLED: every queued job, in order, once.
 function Lockdown.Flush(tries)
   if Lockdown.InCombat() then
@@ -79,6 +86,9 @@ function Lockdown.Flush(tries)
       jobs[name] = nil
       run(name, fn)
     end
+  end
+  for _, fn in ipairs(afterJobs) do
+    pcall(fn)
   end
 end
 

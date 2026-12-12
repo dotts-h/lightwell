@@ -12,9 +12,10 @@ local client = {
   "GetManaRegen", "GetSpellCritChance", "GetSpellBaseCooldown", "GetWeaponEnchantInfo", "GetTime",
   "GetBuildInfo", "NineSliceUtil", "IsSpellInRange", "C_Secrets", "ChatFontNormal", "UISpecialFrames", "PlaySound", "SOUNDKIT",
   "GameTooltip", "GetCameraZoom", "IsIndoors", "GetCVar", "C_NamePlate", "Enum",
+  "PanelTemplates_TabResize", "PanelTemplates_SelectTab", "PanelTemplates_DeselectTab", "MinimalSliderWithSteppersMixin",
 }
 
-local addon = { "LightwellDB", "LightwellHud", "LightwellReportWindow", "LightwellOptions", "SLASH_LIGHTWELL1",
+local addon = { "LightwellDB", "LightwellHud", "LightwellReportWindow", "LightwellSettings", "LightwellHandle", "SLASH_LIGHTWELL1",
   "SLASH_LIGHTWELL2", "SlashCmdList" }
 
 globals = {}

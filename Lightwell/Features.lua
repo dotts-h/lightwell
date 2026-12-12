@@ -18,6 +18,10 @@ function Features.Register(feature)
   feature.events = feature.events or {}
   feature.on = feature.on or {}
   feature.state = feature.state or {}
+  -- paint: changes borders, timers, text rows or a tracker, so a switch applies at once, in combat too. layout: it
+  -- would add or remove a button and wait for the end of combat. No round 4 feature does (Fable R4 settings W7).
+  feature.kind = feature.kind or "paint"
+  assert(feature.kind == "paint" or feature.kind == "layout", "feature kind")
   Features.list[#Features.list + 1] = feature
   Features.byKey[feature.key] = feature
 end

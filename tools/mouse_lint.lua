@@ -25,12 +25,21 @@ local WORLD = {
   "GetCursorPosition", "hooksecurefunc", "HookScript", "SetOverrideBinding", "SetBinding", "SetCVar",
 }
 
--- The two windows that take the mouse while open: the /lw report and /lw options. A table instead of true
+-- The windows that take the mouse while open: the /lw report and the settings window, whose every input-taking
+-- control Window.lua makes (round 4), so Panel.lua is linted like any HUD file. A table instead of true
 -- allows exactly those lines in that file, as Moonwell's lint does: the icon HUD's native cooldown and
 -- spell-alert templates (neither takes input) and the line that turns the mouse off on each frame.
 Lint.INTERACTIVE = {
   ["Window.lua"] = true,
-  ["Options.lua"] = true,
+  -- Round 4: the unlocked HUD's drag handle, the one new frame that takes the mouse, only while unlocked. Exact
+  -- lines; the same lines in another file are still findings.
+  ["Unlock.lua"] = {
+    ["handle:EnableMouse(true)"] = true,
+    ['handle:RegisterForDrag("LeftButton")'] = true,
+    ['handle:SetScript("OnDragStart", startDrag)'] = true,
+    ['handle:SetScript("OnDragStop", stopDrag)'] = true,
+    ['handle:SetScript("OnMouseUp", function(_, button)'] = true,
+  },
   ["Hud.lua"] = {
     ['return CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")'] = true,
   },

@@ -165,3 +165,214 @@ function Window.OpenReport(settings, source)
   fill(source)
   report:Show()
 end
+
+-- Round 4: the settings window's parts (docs/DESIGN-R4.md, Settings panel). Every input-taking control the window
+-- uses is made here, so Panel.lua takes no input of its own. Each native template is tried in pcall and kept only
+-- when the parts the code uses are there (HealKit's test, Tabs.lua:10-11); else Lightwell's own control is used.
+-- Window.templates records which, for the report.
+Window.templates = {}
+
+-- Calls an optional method in pcall, reading the method inside the pcall so a client without it raises nothing.
+function Window.Try(frame, method, ...)
+  local args = { ... }
+  return pcall(function()
+    return frame[method](frame, unpack(args))
+  end)
+end
+
+-- Whether every named member of a frame is a function, without tripping a frame that raises on unknown keys.
+local function has(frame, ...)
+  for _, name in ipairs({ ... }) do
+    local ok, value = pcall(function()
+      return frame[name]
+    end)
+    if not ok or type(value) ~= "function" then
+      return false
+    end
+  end
+  return true
+end
+
+local function native(kind, parent, template, ...)
+  local ok, frame = pcall(CreateFrame, kind, nil, parent, template)
+  if ok and type(frame) == "table" and has(frame, ...) then
+    Window.templates[template] = "yes"
+    return frame
+  end
+  Window.templates[template] = Window.templates[template] or "fallback"
+  return nil
+end
+
+-- A button's lit (picked) and dimmed (cannot act now, still enabled) looks.
+function Window.Lit(button, on)
+  button.lit = on == true
+  local color = button.dim and GREY or (button.lit and WHITE or GOLD)
+  button.label:SetTextColor(color[1], color[2], color[3])
+end
+
+function Window.Dim(button, on)
+  button.dim = on == true
+  Window.Lit(button, button.lit)
+end
+
+-- A tooltip on a control, shown only while tip() returns text.
+function Window.Tip(control, tip)
+  control:SetScript("OnEnter", function(self)
+    local text = tip()
+    if text ~= nil then
+      pcall(GameTooltip.SetOwner, GameTooltip, self, "ANCHOR_RIGHT")
+      pcall(GameTooltip.SetText, GameTooltip, text)
+      pcall(GameTooltip.Show, GameTooltip)
+    end
+  end)
+  control:SetScript("OnLeave", function()
+    pcall(GameTooltip.Hide, GameTooltip)
+  end)
+end
+
+function Window.Check(parent, label, get, set)
+  local box = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+  Window.templates.UICheckButtonTemplate = "yes"
+  box:SetSize(24, 24)
+  box.label = Window.Label(box, label, "GameFontHighlight")
+  box.label:SetPoint("LEFT", box, "RIGHT", 2, 0)
+  box:SetScript("OnClick", function(self)
+    set(self:GetChecked() == true, self)
+  end)
+  box.refresh = function()
+    box:SetChecked(get() == true)
+  end
+  return box
+end
+
+-- A slider for number = { min, max, step, label }: MinimalSliderWithSteppersTemplate (HealKit BuffsTab.lua:663-677),
+-- else a - and + stepper. format(value) gives the text; set(value) saves it.
+function Window.Slider(parent, number, get, set, format)
+  local holder = CreateFrame("Frame", nil, parent)
+  holder:SetSize(380, 24)
+  holder.label = Window.Label(holder, "", "GameFontHighlight")
+  local slider = native("Frame", holder, "MinimalSliderWithSteppersTemplate", "Init", "RegisterCallback", "SetValue")
+  local steps = math.floor((number.max - number.min) / number.step + 0.5)
+  if slider ~= nil and pcall(function()
+    slider:SetWidth(200)
+    slider:SetPoint("LEFT", holder, "LEFT", 170, 0)
+    slider:Init(get(), number.min, number.max, steps, {})
+    slider:RegisterCallback(MinimalSliderWithSteppersMixin.Event.OnValueChanged, function(_, value)
+      set(value)
+    end, slider)
+  end) then
+    holder.label:SetPoint("LEFT", holder, "LEFT", 0, 0)
+    holder.native = slider
+    holder.refresh = function()
+      holder.label:SetText(format(get()))
+      pcall(slider.SetValue, slider, get())
+    end
+    return holder
+  end
+  Window.templates.MinimalSliderWithSteppersTemplate = "fallback"
+  holder.label:SetPoint("LEFT", holder, "LEFT", 54, 0)
+  holder.minus = Window.Button(holder, "-", function()
+    set(get() - number.step)
+  end)
+  holder.minus:SetSize(22, 20)
+  holder.minus:SetPoint("LEFT", holder, "LEFT", 0, 0)
+  holder.plus = Window.Button(holder, "+", function()
+    set(get() + number.step)
+  end)
+  holder.plus:SetSize(22, 20)
+  holder.plus:SetPoint("LEFT", holder.minus, "RIGHT", 4, 0)
+  holder.refresh = function()
+    holder.label:SetText(format(get()))
+  end
+  return holder
+end
+
+-- A page tab: PanelTopTabButtonTemplate with PanelTemplates_* (HealKit Config.lua:909-924), else a button lit
+-- with its own look.
+function Window.Tab(parent, text, onClick)
+  local tab = native("Button", parent, "PanelTopTabButtonTemplate", "SetText", "SetScript")
+  if tab ~= nil and type(rawget(_G, "PanelTemplates_SelectTab")) == "function" and pcall(function()
+    tab:SetText(text)
+    PanelTemplates_TabResize(tab, 0)
+    tab:SetScript("OnClick", onClick)
+  end) then
+    tab.native = true
+    tab.select = function(on)
+      pcall(on and PanelTemplates_SelectTab or PanelTemplates_DeselectTab, tab)
+    end
+    return tab
+  end
+  Window.templates.PanelTopTabButtonTemplate = "fallback"
+  local button = Window.Button(parent, text, onClick)
+  button.select = function(on)
+    Window.Lit(button, on)
+  end
+  return button
+end
+
+-- A scrolling list: UIPanelScrollFrameTemplate (Huntledge Panel.lua:310), else a plain scroll frame on the wheel.
+function Window.Scroll(parent)
+  local scroll = native("ScrollFrame", parent, "UIPanelScrollFrameTemplate", "SetScrollChild")
+  if scroll == nil then
+    scroll = CreateFrame("ScrollFrame", nil, parent)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+      local range = Read.Plain(self:GetVerticalScrollRange(), "number") or 0
+      local now = Read.Plain(self:GetVerticalScroll(), "number") or 0
+      self:SetVerticalScroll(math.max(0, math.min(range, now - delta * WHEEL_STEP)))
+    end)
+  end
+  local child = CreateFrame("Frame", nil, scroll)
+  child:SetSize(380, 1)
+  scroll:SetScrollChild(child)
+  scroll.child = child
+  return scroll
+end
+
+-- The settings window: ButtonFrameTemplate (HealKit Config.lua:781-813), else Lightwell's own shell. Draggable,
+-- clamped, a top-level DIALOG window that remembers where it was dragged; Escape and the X close it with a plain
+-- Hide, never HideUIPanel (HealKit Config.lua:782-784).
+function Window.Settings(name, width, height, title, spotKey, settings)
+  local frame
+  local ok, made = pcall(CreateFrame, "Frame", name, UIParent, "ButtonFrameTemplate")
+  if ok and type(made) == "table" and has(made, "SetTitle") and pcall(made.SetTitle, made, title) then
+    Window.templates.ButtonFrameTemplate = "yes"
+    frame = made
+    frame.onCloseCallback = function()
+      frame:Hide()
+      return false
+    end
+    frame:Hide()
+    frame:SetSize(width, height)
+    local spot = settings[spotKey]
+    frame:SetPoint(spot.point or "CENTER", UIParent, spot.relative or "CENTER", spot.x, spot.y)
+    frame:SetFrameStrata("DIALOG")
+    frame:SetClampedToScreen(true)
+    frame:SetMovable(true)
+    frame:EnableMouse(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", function()
+      frame:StartMoving()
+    end)
+    frame:SetScript("OnDragStop", function()
+      frame:StopMovingOrSizing()
+      local point, _, relative, x, y = frame:GetPoint(1)
+      point, relative = Read.Plain(point, "string"), Read.Plain(relative, "string")
+      x, y = Read.Plain(x, "number"), Read.Plain(y, "number")
+      if point and relative and x and y then
+        settings[spotKey] = { point = point, relative = relative, x = x, y = y }
+      end
+    end)
+    if type(UISpecialFrames) == "table" then
+      table.insert(UISpecialFrames, name)
+    end
+  else
+    Window.templates.ButtonFrameTemplate = "fallback"
+    frame = Window.Shell(name, width, height, title, spotKey, settings)
+  end
+  Window.Try(frame, "SetToplevel", true)
+  frame:SetScript("OnShow", function(self)
+    Window.Try(self, "Raise")
+  end)
+  return frame
+end

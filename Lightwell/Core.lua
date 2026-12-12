@@ -32,7 +32,7 @@ Core.DETECT_EVENTS = {
 }
 -- Registered once in pcall and dropped at once, only so the report can say whether the client has it (round 3:
 -- refused on this client).
-Core.PROBE_EVENTS = { "LEARNED_SPELL_IN_TAB" }
+Core.PROBE_EVENTS = { "LEARNED_SPELL_IN_TAB", "ACTIVE_TALENT_GROUP_CHANGED" }
 
 Core.BASE_EVENTS = { "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "GROUP_ROSTER_UPDATE",
   "SPELL_UPDATE_COOLDOWN", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT", "UNIT_AURA", "UNIT_SPELLCAST_SUCCEEDED" }
@@ -221,6 +221,7 @@ function Core.Detect(event)
     Core.walks.inCombat = Core.walks.inCombat + 1
   end
   Core.ChooseSpec()
+  ns.Panel.Refresh()
   -- A spec change can switch the profile (perSpec): its zoom setting and its feet point follow (Fable R4B M1 W6).
   if before ~= nil and before ~= Core.ProfileName() then
     ns.Zoom.Update()
@@ -263,6 +264,8 @@ function Core.Handle(event, ...)
   end
   if event == "PLAYER_REGEN_DISABLED" then
     combat = true
+    ns.Unlock.Lock()
+    ns.Panel.StepAside("combat")
   elseif event == "PLAYER_REGEN_ENABLED" then
     combat = false
     Lockdown.Flush()
@@ -329,10 +332,22 @@ local COMMANDS = {}
 function COMMANDS.report()
   ns.Window.OpenReport(db, ns.Report.Text)
 end
-COMMANDS[""] = COMMANDS.report
 
+-- /lw opens the settings window; /lw options is another name for it.
 function COMMANDS.options()
-  ns.Options.Open(Core.Profile())
+  ns.Panel.Open()
+end
+COMMANDS[""] = COMMANDS.options
+
+-- /lw unlock: drag mode, out of combat only. /lw lock ends it.
+function COMMANDS.unlock()
+  local ok, why = ns.Unlock.Unlock()
+  Core.Notice(ok and Text.UNLOCKED_NOTICE or why)
+end
+
+function COMMANDS.lock()
+  ns.Unlock.Lock()
+  Core.Notice(Text.LOCKED_NOTICE)
 end
 
 function COMMANDS.tank(rest)
@@ -365,6 +380,7 @@ function Core.SetValue(key, value, layout)
     ran = ns.Icons.Relayout()
   end
   Core.Redraw()
+  ns.Panel.Refresh()
   return kept, ran
 end
 
@@ -457,7 +473,7 @@ end
 
 function COMMANDS.text(rest)
   Core.SetValue("text", rest:lower() == "on")
-  ns.Options.Refresh()
+  ns.Panel.Refresh()
   Core.Notice(Core.Profile().text and Text.TEXT_ON or Text.TEXT_OFF)
 end
 
@@ -468,7 +484,7 @@ function COMMANDS.reset()
   Profile.Reset(Core.ProfileName())
   ns.Zoom.Update()
   local ran = ns.Icons.Place(Core.Profile().icons)
-  ns.Options.Refresh()
+  ns.Panel.Refresh()
   Core.Redraw()
   reply(Text.RESET, ran)
 end
@@ -490,13 +506,13 @@ function COMMANDS.set(rest)
     return Core.Notice(Text.SET_USAGE)
   end
   local kept = Core.SetValue(key, tonumber(value))
-  ns.Options.Refresh()
+  ns.Panel.Refresh()
   Core.Notice(string.format(Text.SET_DONE, name:lower(), kept))
 end
 
 function COMMANDS.sound(rest)
   Core.SetValue("sound", rest == "on")
-  ns.Options.Refresh()
+  ns.Panel.Refresh()
   Core.Notice(Core.Profile().sound and Text.SOUND_ON or Text.SOUND_OFF)
 end
 
@@ -519,6 +535,7 @@ local function start()
   ns.Icons.Build(Core.Profile().icons)
   ns.Zoom.Start(Core.Profile)
   ns.Hud.Build(db)
+  ns.Panel.RegisterAddOns()
   registerAll()
   SLASH_LIGHTWELL1 = "/lw"
   SLASH_LIGHTWELL2 = "/lightwell"
@@ -532,6 +549,10 @@ end
 Lockdown.OnFlush(function()
   Layout.Drop()
   Lockdown.Queue("layout", ns.Icons.Redraw)
+end)
+Lockdown.AfterFlush(function()
+  ns.Panel.ComeBack("combat")
+  ns.Panel.Refresh()
 end)
 
 frame:SetScript("OnEvent", function(_, event, ...)

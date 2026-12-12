@@ -99,7 +99,7 @@ describe("the icon HUD at level 13, Protection", function()
   end)
 
   it("says how many icons show in its one load line", function()
-    assert.are.same({ "Lightwell ready: 13 icons, Protection spec. /lw report" }, Harness.Printed())
+    assert.are.same({ "Lightwell ready: 13 icons, Protection spec. /lw for settings" }, Harness.Printed())
   end)
 
   it("adds Consecration when it is learned, without a reload", function()
@@ -482,7 +482,7 @@ describe("review fixes (unit 2)", function()
     Harness.Login(function(world)
       world.failMask = true
     end)
-    assert.are.same({ "Lightwell ready: 0 icons, Protection spec. /lw report" }, Harness.Printed())
+    assert.are.same({ "Lightwell ready: 0 icons, Protection spec. /lw for settings" }, Harness.Printed())
     assert.matches("Hidden for the session, its build failed: judgement", reportText(), 1, true)
     Harness.Advance(1)
     assert.are.same({}, shown())
