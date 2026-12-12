@@ -1,31 +1,78 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Lightwell r4, level 13 Protection</title>
+<html><head><meta charset="utf-8"><title>Lightwell r4: level 13 Protection, out of combat</title>
 <link rel="stylesheet" href="hud.css"></head>
 <body>
-<div id="hero"></div><div id="title"></div><div id="subtitle"></div><div id="counts"></div><div id="legend"></div>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
 <script src="hud.js"></script>
 <script>
 render({
-  title: "Lightwell r4: level 13 Human Paladin, Protection (now)",
-  subtitle: "Every spell in the book, at its highest rank. 15 icons; 2.1.0 drew 12. Out of combat, a few seconds after a pull.",
-  known: [
-    { id: "devotion", rank: 2 },
-    { id: "sealRighteousness", rank: 2, timer: "24" },
-    { id: "sealCrusader", rank: 2, dim: true, isNew: true },
-    { id: "sealFury", rank: 1, dim: true, isNew: true },
-    { id: "righteousFury", timer: "27m" },
-    { id: "might", rank: 2, timer: "3:12" },
-    { id: "holyLight", rank: 2 },
-    { id: "judgement", cd: { left: 0.6, text: "6" } },
-    { id: "holyStrike", rank: 2 },
-    { id: "hammer", rank: 1, cd: { left: 0.7, text: "41" } },
-    { id: "divineProtection", rank: 1 },
-    { id: "bop", rank: 1 },
-    { id: "layOnHands", rank: 1, cd: { left: 0.9, text: "52m" } },
-    { id: "purify" },
-    { id: "redemption", rank: 1, isNew: true },
-  ],
-  legend: LEGEND + '<span><span class="badge" style="position:static;display:inline-block">new</span> had no icon of its own in 2.1.0</span>',
+ "title": "Lightwell r4: level 13 Protection, out of combat",
+ "level": 13,
+ "hp": 1,
+ "mp": 0.85,
+ "fade": 0.4,
+ "known": [
+  {
+   "id": "devotion"
+  },
+  {
+   "id": "sealRighteousness",
+   "timer": "24"
+  },
+  {
+   "id": "sealCrusader",
+   "dim": true
+  },
+  {
+   "id": "sealFury",
+   "dim": true
+  },
+  {
+   "id": "righteousFury",
+   "timer": "27m"
+  },
+  {
+   "id": "might",
+   "timer": "0:48",
+   "warn": true,
+   "full": true
+  },
+  {
+   "id": "holyLight"
+  },
+  {
+   "id": "judgement"
+  },
+  {
+   "id": "holyStrike"
+  },
+  {
+   "id": "hammer"
+  },
+  {
+   "id": "divineProtection"
+  },
+  {
+   "id": "bop"
+  },
+  {
+   "id": "layOnHands",
+   "cd": {
+    "left": 0.9,
+    "text": "52m"
+   }
+  },
+  {
+   "id": "purify"
+  },
+  {
+   "id": "redemption"
+  }
+ ],
+ "lines": [
+  "Faded to 40%: no fight, no target. Blessing of Might is in its last minute, so that icon alone is at full opacity.",
+  "15 icons, all outside the clear zone. A click or a drag that starts in the zone always reaches the world."
+ ]
 });
 </script>
 </body></html>

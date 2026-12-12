@@ -1,44 +1,119 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>Lightwell r4, level 30 Protection</title>
+<html><head><meta charset="utf-8"><title>Lightwell r4: level 30 Protection, growth</title>
 <link rel="stylesheet" href="hud.css"></head>
 <body>
-<div id="hero"></div><div id="title"></div><div id="subtitle"></div><div id="counts"></div><div id="legend"></div>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
 <script src="hud.js"></script>
 <script>
 render({
-  title: "Lightwell r4: level 30 Protection (growth)",
-  subtitle: "No update needed: each new spell takes its place by order. Utilities grew a second column, away from the body. Out of combat.",
-  known: [
-    { id: "devotion", rank: 4 },
-    { id: "retribution", rank: 2, dim: true, isNew: true },
-    { id: "concentration", dim: true, isNew: true },
-    { id: "shadowResistance", rank: 1, dim: true, isNew: true },
-    { id: "sealRighteousness", rank: 4, dim: true },
-    { id: "sealCrusader", rank: 3, dim: true },
-    { id: "sealFury", rank: 3, timer: "18" },
-    { id: "sealJustice", dim: true, isNew: true },
-    { id: "sealLight", rank: 1, dim: true, isNew: true },
-    { id: "righteousFury", timer: "21m" },
-    { id: "might", rank: 3, dim: true },
-    { id: "wisdom", rank: 2, dim: true, isNew: true },
-    { id: "kings", timer: "4:30", isNew: true },
-    { id: "holyLight", rank: 5 },
-    { id: "flash", rank: 2, isNew: true },
-    { id: "judgement", cd: { left: 0.35, text: "3" } },
-    { id: "holyStrike", rank: 4 },
-    { id: "consecration", rank: 2, cd: { left: 0.5, text: "4" }, isNew: true },
-    { id: "exorcism", rank: 2, isNew: true },
-    { id: "hammer", rank: 2 },
-    { id: "turnUndead", rank: 1, isNew: true },
-    { id: "divineProtection", rank: 2 },
-    { id: "bop", rank: 2 },
-    { id: "layOnHands", rank: 2 },
-    { id: "purify" },
-    { id: "freedom", isNew: true },
-    { id: "divineIntervention", isNew: true },
-    { id: "redemption", rank: 2 },
-  ],
-  legend: LEGEND + '<span><span class="badge" style="position:static;display:inline-block">new</span> learned between level 13 and 30</span>',
+ "title": "Lightwell r4: level 30 Protection, growth",
+ "level": 30,
+ "hp": 1,
+ "mp": 1,
+ "fade": 0.4,
+ "target": 1,
+ "known": [
+  {
+   "id": "devotion"
+  },
+  {
+   "id": "retribution",
+   "dim": true
+  },
+  {
+   "id": "concentration",
+   "dim": true
+  },
+  {
+   "id": "shadowResistance",
+   "dim": true
+  },
+  {
+   "id": "sealRighteousness",
+   "dim": true
+  },
+  {
+   "id": "sealCrusader",
+   "dim": true
+  },
+  {
+   "id": "sealFury",
+   "timer": "18"
+  },
+  {
+   "id": "sealJustice",
+   "dim": true
+  },
+  {
+   "id": "sealLight",
+   "dim": true
+  },
+  {
+   "id": "righteousFury",
+   "timer": "21m"
+  },
+  {
+   "id": "might",
+   "dim": true
+  },
+  {
+   "id": "wisdom",
+   "dim": true
+  },
+  {
+   "id": "kings",
+   "timer": "4:30"
+  },
+  {
+   "id": "holyLight"
+  },
+  {
+   "id": "flash"
+  },
+  {
+   "id": "judgement"
+  },
+  {
+   "id": "holyStrike"
+  },
+  {
+   "id": "consecration"
+  },
+  {
+   "id": "exorcism"
+  },
+  {
+   "id": "hammer"
+  },
+  {
+   "id": "turnUndead"
+  },
+  {
+   "id": "divineProtection"
+  },
+  {
+   "id": "bop"
+  },
+  {
+   "id": "layOnHands"
+  },
+  {
+   "id": "purify"
+  },
+  {
+   "id": "freedom"
+  },
+  {
+   "id": "divineIntervention"
+  },
+  {
+   "id": "redemption"
+  }
+ ],
+ "lines": [
+  "28 icons, no addon update: each new spell took its place by order, and Utilities grew a second column outward.",
+  "Out of combat with an attackable target: full opacity, so the pull starts with everything visible."
+ ]
 });
 </script>
 </body></html>

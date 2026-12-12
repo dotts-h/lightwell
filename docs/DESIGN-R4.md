@@ -45,18 +45,21 @@ right = { { "divineProtection", "divineShield", "bop", "layOnHands", "holyLight"
 
 - Every castable Paladin spell in your spellbook gets an icon in one of four groups, at your highest rank. A new spell from the trainer appears at once, out of combat, without an addon update.
 - Each seal and each aura is its own icon. You click the seal or aura you want, and the one that is up is lit with its timer.
-- The groups sit in fixed places around your character. **Buffs** and **Auras** are on your left, **Heals** and the friendly **Utilities** are on your right, and the Utilities you aim at an enemy are under your feet.
+- The groups sit in fixed places around a clear zone around your character, which no Lightwell frame ever covers. **Buffs** and **Auras** are on your left, **Heals** and the friendly **Utilities** are on your right, and the Utilities you aim at an enemy are in a strip under the zone.
+- Out of combat the HUD fades to 40%. In combat, with an attackable target, or when an icon needs you, it is at full opacity. `/lw fade` and `/lw scale` tune it.
 - A spell with no group is listed in `/lw report`. Nothing is dropped without a line saying so.
 
 ## Mockups
 
-Each PNG is rendered by headless Chrome from the HTML next to it. `docs/mockups/hud.js` places the icons with this document's rules: groups, shelves, `order`, columns of 5, outer groups after inner ones, Strike centred in lines of 8, and `+N` overflow. The spacing is stretched so each icon can carry its name. In game the pitch is 36 u and the names show in the tooltip. The dashed outlines are notes in the mockup only.
+Each PNG is a full 1920x1080 frame of a typical Forever screen: unit frames top left, minimap and quest tracker top right, chat bottom left, two action bars at the bottom, the character at the default zoom, and a mob with its nameplate in front. The dashed blue outline is the clear zone. Headless Chrome renders each PNG from the HTML next to it. `docs/mockups/hud.js` places the icons with this document's rules, at true size (1 u = 1.406 px): the zone, groups packed outward from it, pitch = icon + 4 u, the Strike strip under the zone, the trackers right of it, and the fit that scans the spread down until everything is inside the safe box. The icon names are drawn on the icons for the mockup. In game they show in the tooltip. The dashed gold outlines are mockup notes. In game only the group labels show, and only out of combat.
 
 | State | Image |
 |---|---|
-| Level 13 Protection, now: 15 icons | ![Level 13 Protection](mockups/r4-level13-prot.png) |
-| Level 30 Protection, growth: 28 icons | ![Level 30 Protection](mockups/r4-level30-growth.png) |
-| Level 60 Holy: 39 icons | ![Level 60 Holy](mockups/r4-holy-60.png) |
+| Level 13 Protection, out of combat: faded to 40%, one icon at full opacity because its buff is about to run out | ![Level 13 Protection, out of combat](mockups/r4-level13-prot.png) |
+| Level 13 Protection, in combat: full opacity, labels hidden | ![Level 13 Protection, in combat](mockups/r4-level13-prot-combat.png) |
+| Level 13 Protection, zoomed in to 3 yd, in combat: the fit stops at spread 1.44 | ![Level 13 Protection, zoomed in](mockups/r4-level13-prot-zoomed-in.png) |
+| Level 30 Protection, out of combat with an attackable target: full opacity | ![Level 30 Protection](mockups/r4-level30-growth.png) |
+| Level 60 Holy, in combat, with the mana tracker | ![Level 60 Holy](mockups/r4-holy-60.png) |
 
 ## The four groups
 
@@ -117,39 +120,120 @@ Sense Undead is in the book at every level and in no group (see [Spells with no 
 
 ## Where each group sits
 
-`F` is the feet point, unchanged: `UIParent` CENTER plus the saved offset (`/lw move`, default 0, -100). Units are UI units at zoom factor 1, the same units as `Icons.GROUPS` today. Up is positive y.
+`F` is the feet point, unchanged: `UIParent` CENTER plus the saved offset (`/lw move`, default 0, -100). Units are UI units at zoom factor 1, the same units as `Icons.GROUPS` today. Up is positive y. At 1920x1080 with the default UI scale, `UIParent` is 1365 x 768 u, so 1 u is 1.406 px, and `F` sits at pixel (960, 681), counted from the top left.
+
+The groups sit around a **clear zone**, described in [Out of the mouse's way](#out-of-the-mouses-way). No icon, label or marker is ever placed inside it.
 
 | Group | Anchor | Icon | Pitch | Fills | Capacity |
 |---|---|---|---|---|---|
-| Buffs | left flank, first column centre x = -120, top slot centre y = 154 | 32 | 36 | down a column of 5, then the next column outward (left); each shelf starts a column | 3 columns |
+| Buffs | left flank, first column centre x = -248, top slot centre y = +150 | 32 | 36 | down a column of 5, then the next column outward (left); each shelf starts a column | 3 columns |
 | Auras | left, outward of Buffs: first column x = (Buffs' outermost used column) - 36 - 20 | 32 | 36 | down 5, then outward | 2 columns |
-| Heals | right flank, first column x = +120, top y = 154 | 32 | 36 | down 5, then outward (right) | 2 columns |
+| Heals | right flank, first column x = +248, top y = +150 | 32 | 36 | down 5, then outward (right) | 2 columns |
 | Utilities, Guard | right, outward of Heals: x = (Heals' outermost used column) + 36 + 20 | 32 | 36 | down 5, then outward | 3 columns |
-| Utilities, Strike | under the feet, centred on x = 0, first line centre y = -42 | 36 | 40 | left to right, 8 per line, the next line below | 2 lines of 8 |
-| Trackers (mana, consumables) | under the last Strike line, at fixed x = -20 (mana) and +20 (consumables) | 36 | 40 | fixed slots, each shown only while a feature shows it | 2 |
-| Group labels | flank groups: 12 u above the group's first column, aligned on it. Strike: left of its first icon, on the first line's centre | text | | | |
+| Utilities, Strike | under the clear zone, centred on x = 0, first line centre y = -86 | 36 | 40 | left to right, 8 per line, the next line below (y = -126) | 2 lines of 8 |
+| Trackers (mana, consumables) | fixed slots right of the zone, below it: x = +250 (mana) and +290 (consumables), y = -86 | 36 | 40 | each shown only while a feature shows it | 2 |
+| Group labels | flank groups: centred over the group, 12 u above its top slot. Strike: left of its first icon, on the first line's centre | text | | | |
 
-The 20 u gap between an inner and an outer group holds nothing. It is what separates the groups to the eye, together with the label. No frame or backdrop is drawn, so the HUD stays as light as today.
+The 24 u between an inner and an outer group's icon edges holds nothing. It is what separates the groups to the eye, together with the label. No frame or backdrop is drawn.
 
 ```
-     AURAS          BUFFS                               HEALS          UTILITIES
-    [Fire][Dev ]   [RF  ][SoW ][SoR ]       (head)     [HL  ][LoV ]   [DP  ][Fre ]
-          [Ret ]   [BoM ]      [SotC]                  [FoL ][Oath]   [DS  ][Sac ]
-          [Con ]   [BoW ]      [SoF ]       (body)     [HSh ]         [BoP ][DI  ]
-          [Shd ]   [BoK ]      [SoJ ]                  [DF  ]         [LoH ][Red ]
-          [Frst]               [SoL ]                                 [Cle ]
-x:  -284  -248     -192  -156  -120        F(0,0)      120   156      212   248
-                       UTILITIES (strike, centred under the feet)
-          [Jud ][HStr][Cons][Exo ][HoW ][HWra][HoJ ][TU  ]
+            AURAS         BUFFS            . . . . . clear zone . . . . .        HEALS       UTILITIES
+           [Fire][Dev ]  [RF  ][SoW ][SoR ] .                             .  [HL  ][LoV ]  [DP  ][Fre ]
+                 [Ret ]  [BoM ]      [SotC] .       (nameplate)           .  [FoL ][Oath]  [DS  ][Sac ]
+                 [Con ]  [BoW ]      [SoF ] .         (mob)               .  [HSh ]        [BoP ][DI  ]
+                 [Shd ]  [BoK ]      [SoJ ] .       (character)           .  [DF  ]        [LoH ][Red ]
+                 [Frst]              [SoL ] .                             .                [Cle ]
+x:         -412  -376    -320  -284  -248   -224         F(0,0)         +224  +248  +284   +340  +376
+                                            . . . . . . . . . . . . . . . .
+                        UTILITIES  [Jud ][HStr][Cons][Exo ][HoW ][HWr ][HoJ ][TU  ]  [mana][cons]
 ```
 
-The sketch is the level 60 Holy state. Columns fill from the body outward. Inside a column, slots fill from the top down. The Strike strip is centred.
+The sketch is the level 60 Holy state. Columns fill from the zone outward. Inside a column, slots fill from the top down. The Strike strip is centred under the zone.
 
-**Zoom.** Every offset from `F`, label offsets included, is multiplied by the zoom spread (1 to 2.2), and every icon is scaled by the zoom scale (1 to 1.3). That is what `Icons.wanted` does today (`Icons.lua:497-509`). The widest state, the Holy 60 left side, reaches 284 × 2.2 + 16 × 1.3 ≈ 646 u from `F` when fully zoomed in. That fits the 683 u half-width of a 16:9 screen with little room left, and a 4:3 screen (512 u) does not fit it. The vertical bound is tighter (Fable R4 W6). A level 60 Protection Paladin has two Strike lines, and the trackers sit at y = -122, which is -268 from `F` at spread 2.2. With the default offset of -100, that is -368 from the screen centre, over the action bars and near the 384 u half-height. So the planner clamps the spread on both axes. It takes the screen size and the `/lw move` offset as inputs, and it picks the largest spread at or under the zoom's value that keeps every slot's edge 8 u inside the screen. "Every slot" means every slot that can fill without a new layout: both tracker slots always, and every slot of each open column and line, filled or not. So a tracker or a spell that appears later never lands off-screen, and a tracker appearing out of combat never changes the clamp (Fable R4 NW1). The spread never goes under 1. If spread 1 still does not fit (a large `/lw move` offset), the HUD uses 1 and the report says `Clamp: does not fit at spread 1, move the HUD with /lw move`. The clamped spread is part of the applied record, and unit 3 has a spec for both bounds. The indoor cap (`INDOOR_ZOOM` 6 yd) and `/lw zoom on|off` are unchanged.
+**Footprint at 1920x1080, default zoom.** These are pixel positions from the top left, computed from the table above.
 
-**Why these places.** The two inner columns at x = ±120 are where the flanks are today, so the body stays clear. The groups pressed most in a fight are next to the body. Those are the seals (Buffs) on the left and Heals on the right. The Strike strip is under the feet, where the Protection row is today. The rarely pressed groups (Auras, Guard) are on the outside.
+| Item | Pixels | Share |
+|---|---|---|
+| Clear zone | x 645 to 1275, y 217 to 765: 630 x 548 px | 51% of the screen height, 33% of its width |
+| Flank columns | top slot centre y 470, fifth slot centre y 673, lowest icon edge y 695 | |
+| Inner columns (Buffs, Heals) | centres x 611 and 1309; their inner edges sit 8 u (11 px) outside the zone | |
+| Level 13: outermost icons | Auras edge x 460, Guard edge x 1410 | the HUD spans 50% of the width |
+| Level 60 Holy: outermost icons | Auras edge x 358, Guard edge x 1511 | 60% of the width |
+| Strike strip | line 1 centre y 802, line 2 centre y 858, lowest edge y 883 | |
+| Default action bars (two rows) | top edge about y 955 | the Strike strip stays 70 px above them |
+
+Today's ring, for comparison, puts the inner columns 146 px from the character's centre line and the flank tops 239 px above the feet. That is right where you click your target and start a camera drag.
+
+**Sizes, zoom and the safe box.** The table above is the default state: spread 1, zoom scale 1 and `/lw scale` 1. Three numbers drive every other state, and each does one job (Fable R4 clear-zone review, B1).
+
+- **The spread sizes the zone only.** The zone's edges and the flank top (+150) are multiplied by the zoom spread (1 to 2.2), because a closer camera makes the character bigger.
+- **The icon size is** 32 u (flank) or 36 u (Strike) times the zoom scale (1 to 1.3) times `/lw scale`.
+- **Every pitch follows the icon size,** never the spread: pitch = icon + 4 u. Between two groups the column centres are one pitch plus 20 u apart, so the icon edges are 24 u apart. The margin from the zone is 8 u.
+- **Placement is built so that nothing can overlap,** whatever the three numbers are (Fable R4 clear-zone review, B1 and NB1). The planner places, in this order:
+  1. the flank groups, packed outward from the scaled zone's side edges, from the flank top down;
+  2. the Strike strip, whose top edge is the lower of two lines: 8 u below the zone's bottom edge, and 4 u below the lowest flank slot. "Slot" means every slot of an open column, filled or not, so a spell that fills a fifth slot later cannot land on the strip (Fable R4 clear-zone review 3, NW1 and NW3);
+  3. the trackers, on the first Strike line's y, starting 8 u outside whichever is further right: the zone's right edge or the end of the strip's first line. The strip is always below every flank slot, so the trackers are too.
+
+  Each step reads only the slots placed before it. A step never moves an earlier slot. No icon, label or marker enters the zone. The planner also checks the invariant itself after placing ("no two slots overlap, no slot in the zone") and prints `Layout check: failed <a> over <b>` in the report if it ever breaks. Unit 3 runs that check over every scale.
+
+The planner then fits everything inside a **safe box**. The safe box is `UIParent` minus 200 u on each side (chat on the left, the quest tracker and minimap on the right), 8 u at the top and 100 u at the bottom (the action bars). At 1920x1080 that is pixels x 281 to 1639 and y 11 to 939. Overlap is ruled out by construction, so fitting deals only with the box. A lower spread raises nothing and can push the strip down, so the fit is not monotonic. It therefore scans downward in steps of 0.01 and places everything again at each step, then tests the whole placement against the box. It never solves for one edge (Fable R4 clear-zone review 3, NW2). It works in three stages, and stops at the first value that fits:
+
+1. It lowers the spread, down to 1.
+2. It lowers the zoom scale, down to 1.
+3. It lowers `/lw scale`, down to 0.7.
+
+The report names what gave way: `Fit: spread 1.44 of 2.11 asked`, or `Fit: /lw scale 1.40 does not fit, used 1.34`. If even 0.7 at spread 1 does not fit (a large `/lw move` offset), the HUD is drawn at that smallest state anyway. It still has no overlap and nothing in the zone, but the screen edge may cut it. The report then says `Fit: does not fit the screen, move the HUD with /lw move` (Fable R4 clear-zone review, NW3). "Everything" means every slot that can fill without a new layout: both tracker slots always, and every slot of each open column and line, filled or not. So a tracker or a spell that appears later never lands outside the box, and a tracker appearing out of combat never changes the fit (Fable R4 NW1). The spread, the zoom scale and `/lw scale` as fitted are all part of the applied record. So a `/lw scale` typed in combat changes nothing on screen until the fight ends (Fable R4 clear-zone review, W1). Unit 3 has specs for the fit and for "no two slots overlap, no slot in the zone" at every scale. The indoor cap (`INDOOR_ZOOM` 6 yd) and `/lw zoom on|off` are unchanged.
+
+Worked example, level 13 at a 3 yd zoom. The zoom asks for spread 2.11 and scale 1.28. Flank icons are then 41 u on a 45 u pitch. The Auras column reaches the safe box's left edge at spread 1.44 (the fit's 0.01 steps), so the zone opens by 44% and the icons grow by 28%. The zoomed-in mockup shows that state.
+
+**Why these places.** The groups pressed most in a fight sit next to the zone: the seals (Buffs) on the left and Heals on the right. The Strike strip is under the zone, close to where the eye follows the target. The rarely pressed groups (Auras, Guard) sit on the outside. All flank icons sit between y 448 and 695 px, level with the character's body. The space above the head, where the target and its nameplate show, stays empty.
 
 **One geometry for both specs.** The Protection and Holy layouts go away. The Holy player gets the same places and different contents, because the spellbook differs. The spec choice (`Layout.Choose`, talents first) stays, but it only feeds the features that already read it: the Righteous Fury warn border in a group, and the mana tracker. Subtracting the second layout removes `Layout.LAYOUTS`, `Layout.Family` and `Layout.First`, and nothing has to keep two lists in step any more.
+
+## Out of the mouse's way
+
+Horia, about the HUD as it is: "I am liking it give or take / I feel it may be too in the way of my mouse." The ring hugs the character, so a click on the mob in front, a click on the ground or a camera drag often starts on an icon. In round 3 a left press on an icon casts and does not orbit the camera.
+
+### The clear zone
+
+The clear zone is a rectangle around the character and the space in front of it. No Lightwell frame of any kind is placed inside it, so every click and drag that starts there reaches the game world.
+
+- **Size in UI units:** x from -224 to +224, y from -60 to +330, relative to `F`. That is 448 x 390 u.
+- **At 1920x1080:** 630 x 548 px, from x 645 to 1275 and y 217 to 765. That is **51% of the screen height** and 33% of its width.
+- **What it covers at the default zoom:** the character from the feet up, about 300 px of space above its head, and the mob you are fighting with its nameplate.
+- **Where the groups sit:** the four flank groups sit left and right of it, from 8 u outside its side edges outward. The Strike strip sits under it, from 8 u below its bottom edge. The trackers sit right of the Strike strip, also below it.
+- **With zoom:** the zone grows with the spread, because the character grows on screen. The safe box stops it, and the groups, before they reach the chat, the quest tracker or the action bars.
+
+### The options, weighed
+
+| Option | Verdict | Why | Combat lockdown |
+|---|---|---|---|
+| **Lower and wider:** groups out on the sides and under the zone, not a tight ring | **Adopted.** This is the main fix. | It removes the cause. Clicks and drags that start near the character no longer land on an icon. The cost is a longer eye movement to Auras and Guard, which are the least pressed groups, so they go outermost. | Positions are secure work: `SetPoint` and `SetScale` on the buttons. They change only in the `layout` job, out of combat. In combat the applied record holds them still, as in [Combat lockdown](#combat-lockdown). Nothing new. |
+| **Click-through except the icons he clicks,** with `/lw click off` for all icons | **Kept as it is.** | Round 3 already does this. Only the icon buttons take the mouse, only the left button casts, and the right, middle and side buttons pass through, so a right-drag camera turn works even over an icon. Labels, `+N` markers and trackers never take the mouse. With the clear zone, that leaves one case: a left press on an icon at the edge. `/lw click off` covers anyone who never clicks icons. | `EnableMouse` on a button is blocked in combat. `/lw click` already saves at once and applies when combat ends. **Rejected:** turning the mouse off while the HUD is faded out of combat. A pull can start combat before Lightwell sees `PLAYER_REGEN_DISABLED`, and then the buttons would stay mouse-off for the whole fight. |
+| **Scale and opacity settings** | **Adopted:** `/lw scale <0.7-1.4>` (default 1) and `/lw fade <0.3-1>` (default 0.4, `/lw fade off` means 1). Both are also in the options window. | Two settings cover both complaints, size and visual weight. Scale changes the icon size, and every pitch follows the icon size, so the groups pack outward and a bigger icon never enters the zone or overlaps a neighbour. If the scaled HUD does not fit the safe box, the fit lowers the scale and the report says so. | Scale is secure work (`SetScale`, `SetPoint`), so it goes through the `layout` job and, in combat, replies "applies when combat ends". Opacity changes plain frames only, so it applies at once, in or out of combat. |
+| **Fade out of combat,** full opacity in combat or on a proc or warning | **Adopted,** with the rules below. | Out of combat the HUD is reference, not a control panel. At 40% it stays readable and stops pulling the eye. In a fight everything is at full opacity, and the out-of-combat exceptions bring back what needs attention. | The fade sets the alpha of plain frames only: each icon's drawing frame (the child of its button), the labels, the `+N` markers and the trackers. It never touches the buttons or the root frame. So it never needs lockdown, and it runs the same in and out of combat. |
+
+**The choice.** Move the groups out of a tight ring into a lower, wider layout around a fixed clear zone. Fade the HUD to 40% out of combat and bring it to full opacity in combat and on warnings. Keep the round 3 click rules, and add `/lw scale` and `/lw fade`. The layout fixes "in the way of my mouse" directly. The fade fixes the visual weight without hiding anything he needs. Neither adds a secure call in combat.
+
+### Fade rules
+
+One pure function, `targetAlpha(widget, now)`, decides the alpha of every faded thing on every draw: each icon's drawing frame, the trackers, the `+N` markers and the labels. Nothing else writes those alphas. While any alpha differs from its target, an `OnUpdate` script on a plain, mouse-off driver frame eases it there (`OnUpdate` on a plain frame is not protected), and the script stops once every alpha has arrived (Fable R4 clear-zone review, NW2). Hover only sets a flag, and the hold after a change is a timestamp checked inside the function, not a timer (Fable R4 clear-zone review, W2).
+
+- **One formula:** alpha = min(state alpha, factor). The state alpha is 1 for a normal icon and 0.5 for a dimmed one (known, not up, or a button waiting to leave the layout in combat). The factor is 1 when the HUD or the icon is "full", and the `fade` value otherwise. So a dimmed icon stays dimmed in combat, and a dead button never looks live (Fable R4 clear-zone review, NW1).
+- **Full (1.0) for the whole HUD:**
+  - in combat, meaning `Lockdown.InCombat()` is true at the draw (this covers a pull that starts before `PLAYER_REGEN_DISABLED`, and a `/reload` in combat);
+  - while you have a living attackable target.
+- **Full for one icon, out of combat:**
+  - its proc glow is on;
+  - its buff timer is in its warn window;
+  - the mouse is over it (the `OnEnter` flag; with `/lw click off` the buttons take no mouse, so there is no hover brighten).
+
+  A warn border alone does not lift the fade out of combat. Otherwise "no aura" in town would keep the HUD at full opacity all the time. The border still shows at the idle alpha.
+- **Idle:** the factor is `fade`, 0.4 by default, settable from 0.3 to 1. A dimmed "known, not up" icon is min(0.5, 0.4) = 0.4, not the product 0.2. Nothing that casts is ever under 0.3, so no clickable icon is near-invisible (Fable R4 clear-zone review, W3).
+- **Timing:** up to full in 0.15 s. Back down only after 3 s with no reason for full, over 0.6 s. The hold applies to every full-to-idle change except hover, so tab-targeting out of combat does not make the HUD pulse, and cooldowns that finish right after a fight stay readable. Hover skips the 3 s hold and ramps down over 0.15 s, so sweeping the mouse across the HUD leaves no trail of bright icons.
+- **After a `/reload` out of combat,** the first draw computes the target alpha like any other. Nothing waits for an event.
+- **Labels:** hidden in combat. Out of combat they are at a flat 0.5, whatever the fade, because out of combat is when they teach the layout. They never take the mouse.
+- `/lw report` gains one line: `Fade: 0.40 idle, now 1.00 (combat)`.
 
 ## Growth: slot order, direction, empty slots and overflow
 
@@ -361,7 +445,7 @@ Nothing in the painter's per-icon behaviour changes. Only where the icon sits an
 
 ### Group labels
 
-Each group has a small label: **AURAS**, **BUFFS**, **HEALS** and **UTILITIES** (on both strips). It uses `GameFontNormalSmall` at alpha 0.6. Labels show out of combat and hide in combat. In a fight they are noise, and outside one they teach the layout. Hiding a `FontString` is allowed in combat, so this needs no lockdown work.
+Each group has a small label: **AURAS**, **BUFFS**, **HEALS** and **UTILITIES** (on both strips). It uses `GameFontNormalSmall` at alpha 0.5. Labels show out of combat and hide in combat. In a fight they are noise, and outside one they teach the layout. Hiding a `FontString` is allowed in combat, so this needs no lockdown work.
 
 ## Combat lockdown
 
@@ -448,6 +532,7 @@ Each unit ends in a check that runs before the next unit starts. The specs run i
 | 5 | **Freeze.** Save the applied record at the end of every applied layout. Read it while in combat. Drop it inside `Lockdown.Flush`, just before the jobs run. | A spec enters combat, changes the zoom, shows the consumables tracker after the mana tracker, and learns a talent spell. The new icons sit at the frozen spread, in already-open columns, and the mana tracker does not move. A spell whose slot would open a new column waits and gets a report line. A flush that finds lockdown still on and retries keeps the freeze for the retry window. A `/reload` in combat takes its first draw as the record. Nothing raises `ADDON_ACTION_BLOCKED`. One `layout` job runs after the fight, with the live zoom. |
 | 6 | **Events.** Drop `LEARNED_SPELL_IN_TAB`, coalesce the refresh events into one walk. | A spec fires `SPELLS_CHANGED` with Redemption added: it appears in Guard after one walk. The same spec in combat: Redemption appears display-only, and gets its button after the fight. |
 | 7 | **Labels and report.** Add the labels and the Spellbook section. | A spec reads the report text for each probe line. A spec checks that labels hide in combat and that the mouse walk still finds no frame that takes the mouse. |
+| 7b | **Clear zone, fade and scale.** Add the zone and the safe box to the planner inputs, `/lw fade` and `/lw scale` with their options entries, and the fade rules on plain frames. | A spec checks that no slot, label or marker of any level 13, 30 or 60 book overlaps the zone, at spreads 1 and clamped. A spec walks a fight: the alpha goes to 1 on a draw in lockdown, back to the fade value 3 s after, with no call on a button or the root (the harness raises on any). Specs for `targetAlpha`: the hold on tab-targeting, the 0.3 floor, a dimmed leaving button staying grey in combat, full on glow, warn window and mouse-over, not on a warn border alone. A spec checks that no two slots overlap and no slot enters the zone at scales 0.7 to 1.4 and zoom 2 to 15 yd. `/lw scale 1.4` in combat changes nothing until the fight ends, then one `layout` job runs. |
 | 8 | **Docs and in-game test.** Update `docs/hud-design.md` and `docs/SMOKE-CHECKLIST.md`. | Horia at level 13. He sees 15 icons in the four groups. He trains a rank, the rank shows in `/lw report` and the icon stays. He learns Retribution Aura at 16, and it appears under Auras without an update. |
 
 ## Fable review of this design
@@ -460,18 +545,20 @@ Fable (`claude -p --model claude-fable-5-2 --tools ""`) reviewed the first draft
 
 A second Fable run on the revised draft answered **GO**, with no new blocker. Its five new warnings are applied too: the clamp covers every slot that can fill (NW1), an in-combat slot overlay (NW2), the exact `FindSpellBookSlotForSpell` arguments (NW3), which ID an icon uses (NW4), and the flyout probe calls marked UNVERIFIED-IN-CLIENT (NW5). So are its nits on the record drop, the clamp floor, the order exemption, capacity in columns, the overflow example and the Blessing range tint.
 
+A third set of runs reviewed the clear-zone, fade and scale sections added after Horia's "too in the way of my mouse". The first answered NO-GO: icons could outgrow their pitch and overlap, the user scale was not frozen, several writers set the same alpha, and a 0.2-alpha button stayed clickable. The second answered NO-GO on a related overlap between groups (flank columns growing into the Strike strip). I closed that whole class by construction: pitch = icon + 4 u, the strip below every flank slot, and the trackers outside both. The third answered **GO**, and its remaining warnings are applied (slots not icons, the downward fit scan, one rule for the strip's top).
+
 ## Hard rules kept
 
 - Blizzard-allowed APIs only. Everything in the API table is a read. The only protected calls are the round 3 secure-button attributes.
 - No automation. A spell is cast only by the player's own left click on its icon.
-- Click-through everywhere outside the icons. Labels and `+N` markers never take the mouse.
+- Click-through everywhere outside the icons. Labels and `+N` markers never take the mouse. No Lightwell frame sits in the clear zone.
 - Diagnostics only in the report window, with its Copy button. No chat output beyond the one login line.
 - No hardcoded level gates. No level appears in `Families.lua`. The levels in this document are for reading only.
 
 ## Open questions for Horia
 
 1. **Hiding spells you never press.** At 60 the HUD has 39 icons. Should `/lw hide <spell>` and `/lw show <spell>` exist, saved per character? The default in this design is to show everything you know.
-2. **Labels.** This design shows the group labels out of combat only. Do you want them always, out of combat only, or never?
+2. **Fade.** Out of combat the HUD fades to 40%, and the group labels show only then. Is 40% right, or would you rather have it fainter out of combat or never faded (`/lw fade off`)? The lowest setting is `/lw fade 0.3`.
 3. **Holy at 60.** This design gives both specs one geometry, with the attack spells under your feet. As a Holy healer, would you rather have Heals under your feet and the Strike strip on the right?
 
 Each default above is what this document specifies. A one-word answer to any of them changes only data in `Families.lua` or one setting.
