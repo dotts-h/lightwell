@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install LuaJIT, Lua 5.1 and LuaRocks
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq luajit lua5.1 liblua5.1-0-dev luarocks
+
+      - name: Install luacheck and busted
+        run: |
+          sudo luarocks --lua-version=5.1 install luacheck
+          sudo luarocks --lua-version=5.1 install busted
+
+      - name: luacheck
+        run: luacheck .
+
+      - name: Lua 5.1 parse
+        run: |
+          for file in $(grep -v '^#' Lightwell/Lightwell.toc | tr -d '\r' | grep '\.lua$'); do
+            luac5.1 -p "Lightwell/$file"
+          done
+
+      - name: busted
+        run: busted --lua=lua5.1
+
+      - name: Mouse lint
+        run: luajit tools/mouse_lint.lua Lightwell
+
+      - name: API lint (automation, combat log, chat, secrets into SavedVariables)
+        run: luajit tools/api_lint.lua Lightwell
+
+      - name: Kit lint (font files, flat art, texture paths)
+        run: luajit tools/kit_lint.lua Lightwell
+
+      - name: Upload the addon folder
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lightwell-${{ github.sha }}
+          path: Lightwell

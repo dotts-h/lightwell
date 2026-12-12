@@ -1,0 +1,19 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lightwell settings: the panel over the game</title>
+<link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="settings.css"></head>
+<body>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
+<script src="hud.js"></script>
+<script src="settings.js"></script>
+<script>
+SET.place.heals = "under";
+const config = {"title": "Lightwell settings: the window over the game", "level": 60, "hp": 1, "mp": 0.88, "fade": 0.4, "known": [{"id": "devotion", "dim": true}, {"id": "retribution", "dim": true}, {"id": "concentration"}, {"id": "shadowResistance", "dim": true}, {"id": "frostResistance", "dim": true}, {"id": "fireResistance", "dim": true}, {"id": "sealRighteousness", "dim": true}, {"id": "sealCrusader", "dim": true}, {"id": "sealFury", "dim": true}, {"id": "sealJustice", "dim": true}, {"id": "sealLight", "dim": true}, {"id": "sealWisdom", "timer": "8m"}, {"id": "righteousFury", "dim": true}, {"id": "might", "dim": true}, {"id": "wisdom", "timer": "41m"}, {"id": "kings", "timer": "52m"}, {"id": "holyLight"}, {"id": "flash"}, {"id": "holyShock"}, {"id": "divineFavor"}, {"id": "vigil"}, {"id": "oath", "timer": "14m"}, {"id": "judgement"}, {"id": "holyStrike"}, {"id": "consecration"}, {"id": "exorcism"}, {"id": "hammerOfWrath"}, {"id": "holyWrath"}, {"id": "hammer"}, {"id": "turnUndead"}, {"id": "divineProtection"}, {"id": "divineShield"}, {"id": "bop"}, {"id": "layOnHands"}, {"id": "purify"}, {"id": "cleanse"}, {"id": "freedom"}, {"id": "sacrifice"}, {"id": "divineIntervention"}, {"id": "redemption"}, {"id": "mana", "timer": "88%"}], "lines": []};
+render(config);
+const cap = document.getElementById("caption");
+Object.assign(cap.style, { left: "600px", top: "10px", width: "760px" });
+cap.innerHTML = "<h1>/lw opens the Lightwell window: Layout page, level 60 Holy, Heals under the feet</h1>" +
+  "<p>Out of combat, so the HUD is faded to 40% and the group labels show. Heals and Strike share the space under the clear zone, one line each. " +
+  "The window first opens on the left (open question 1) and covers the left groups until you drag it aside. Every change shows on the HUD at once.</p>";
+drawWindow(document.getElementById("hud"), 14, 230, 1, "Layout", pageLayout(false));
+</script>
+</body></html>

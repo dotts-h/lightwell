@@ -1,0 +1,16 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lightwell settings: Profiles page</title>
+<link rel="stylesheet" href="hud.css"><link rel="stylesheet" href="settings.css"></head>
+<body>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
+<script src="hud.js"></script>
+<script src="settings.js"></script>
+<script>
+closeUp("Profiles", pageProfiles(),
+  "<h1>Profiles: per character, optionally per spec</h1>" +
+  "<p>Everything is saved in <code>LightwellDB</code>, per character. Off by default, every spec uses the <b>shared</b> profile.</p>" +
+  "<p>Turned on, each spec gets its own full profile, copied from the shared one the first time. Changes go to the profile in use, and every page names it at the top right. No layers, so a control always shows what the HUD uses.</p>" +
+  "<p>The spec is Lightwell's own choice: the pin, then the talent points, then the spells. A dual-spec swap or a respec changes the talents, and the profile follows. Nothing depends on GetActiveTalentGroup, which no reference addon calls on Forever.</p>" +
+  "<p><span class='tag no'>refused in combat</span>The check box, the spec buttons, copy and reset change the fade and the layout together, so they are not done in a fight.</p>");
+</script>
+</body></html>

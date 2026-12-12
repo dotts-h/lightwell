@@ -1,0 +1,87 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Lightwell r4: level 13 Protection, in combat</title>
+<link rel="stylesheet" href="hud.css"></head>
+<body>
+<div id="world"></div><div id="hud"></div><div id="caption"></div>
+<script src="hud.js"></script>
+<script>
+render({
+ "title": "Lightwell r4: level 13 Protection, in combat",
+ "level": 13,
+ "hp": 0.82,
+ "mp": 0.6,
+ "combat": true,
+ "target": 0.6,
+ "mobHp": 60,
+ "known": [
+  {
+   "id": "devotion"
+  },
+  {
+   "id": "sealRighteousness",
+   "timer": "17"
+  },
+  {
+   "id": "sealCrusader",
+   "dim": true
+  },
+  {
+   "id": "sealFury",
+   "dim": true
+  },
+  {
+   "id": "righteousFury",
+   "timer": "27m"
+  },
+  {
+   "id": "might",
+   "timer": "2:41",
+   "warn": false
+  },
+  {
+   "id": "holyLight"
+  },
+  {
+   "id": "judgement",
+   "cd": {
+    "left": 0.6,
+    "text": "6"
+   }
+  },
+  {
+   "id": "holyStrike"
+  },
+  {
+   "id": "hammer",
+   "cd": {
+    "left": 0.7,
+    "text": "41"
+   }
+  },
+  {
+   "id": "divineProtection"
+  },
+  {
+   "id": "bop"
+  },
+  {
+   "id": "layOnHands",
+   "cd": {
+    "left": 0.9,
+    "text": "52m"
+   }
+  },
+  {
+   "id": "purify"
+  },
+  {
+   "id": "redemption"
+  }
+ ],
+ "lines": [
+  "In combat: full opacity, group labels hidden. Nothing moved: the layout is frozen for the fight.",
+  "The mob, its nameplate and the ground in front stay free to click."
+ ]
+});
+</script>
+</body></html>

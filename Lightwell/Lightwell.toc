@@ -1,0 +1,44 @@
+## Interface: 16001
+## Title: Lightwell
+## Notes: Paladin ability HUD for WoW Forever: every spell in your spellbook as an icon, in four groups around a clear zone, with cooldowns, buff timers, procs and range. Left-click an icon to cast it. /lw for settings.
+## Author: Horia Radulescu
+## Version: 2.2.0
+## OptionalDeps: HealKit
+## SavedVariablesPerCharacter: LightwellDB
+
+Text.lua
+Read.lua
+Families.lua
+Book.lua
+Spells.lua
+Profile.lua
+Groups.lua
+Lockdown.lua
+Fade.lua
+Zoom.lua
+Layout.lua
+Auras.lua
+Group.lua
+HealKit.lua
+Values.lua
+Features.lua
+Hud.lua
+Icons.lua
+Window.lua
+Unlock.lua
+Panel.lua
+Report.lua
+Buffs.lua
+Seal.lua
+Oath.lua
+Vigil.lua
+Shock.lua
+Infusion.lua
+Cooldowns.lua
+Forbearance.lua
+Judgement.lua
+Cleanse.lua
+Mana.lua
+Blessings.lua
+Consumables.lua
+Core.lua
